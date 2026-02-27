@@ -11,7 +11,7 @@ namespace WaFFL.Evaluation
     {
         public const int YEAR = 2025;
 
-        public const bool ACTIVE_TEAM_SET = false;
-        public const string ACTIVE_TEAM = null;
+        public const bool ACTIVE_TEAM_SET = true;
+        public const string ACTIVE_TEAM = "RMO";
     }
 }

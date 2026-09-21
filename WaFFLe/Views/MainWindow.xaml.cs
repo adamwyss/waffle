@@ -9,6 +9,8 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Windows.Controls.Ribbon;
 using Microsoft.Win32;
+using WaFFL.Evaluation.Parsers;
+using System.Linq;
 
 namespace WaFFL.Evaluation
 {
@@ -153,6 +155,20 @@ namespace WaFFL.Evaluation
 
                 ProFootballReferenceParser parser = new ProFootballReferenceParser(this.season, updateStatus);
                 parser.ParseWeek(GetTargetWeekFromUI());
+                foreach (var player in this.season.GetAllPlayers())
+                {
+                    if (player.Position == FanastyPosition.UNKNOWN)
+                    {
+                        var pos = NFLPlayerInfoLoader.Instance.GetPosition(player.Identifier);
+                        player.Position = pos;
+                    }
+
+                    var id = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
+                    if (player.ESPNIdentifier != id)
+                    {
+                        player.ESPNIdentifier = id;
+                    }
+                }
                 ReplacementValueCalculator replacement = new ReplacementValueCalculator();
                 replacement.Calculate(this.season);
 
@@ -292,7 +308,7 @@ namespace WaFFL.Evaluation
         private void GoToCommandExecuted(object sender, ExecutedRoutedEventArgs e)
         {
             PlayerViewModel item = this.playerView.SelectedItem;
-            string url = string.Format("https://www.pro-football-reference.com/{0}", item.PlayerData.PlayerPageUri);
+            string url = string.Format("https://www.espn.com/nfl/player/_/id/{0}", item.PlayerData.ESPNIdentifier);
 
             // tell the explorer to 
             Process.Start(url);
@@ -301,7 +317,7 @@ namespace WaFFL.Evaluation
         /// <summary />
         private void CanExecuteGoToCommand(object sender, CanExecuteRoutedEventArgs e)
         {
-            e.CanExecute = this.playerView?.SelectedItem?.PlayerData?.PlayerPageUri != null;
+            e.CanExecute = this.playerView?.SelectedItem?.PlayerData?.ESPNIdentifier != null;
         }
 
         /// <summary />

@@ -9,7 +9,7 @@ namespace WaFFL.Evaluation
 {
     public static class Global
     {
-        public const int YEAR = 2025;
+        public const int YEAR = 2026;
 
         public const bool ACTIVE_TEAM_SET = false;
         public const string ACTIVE_TEAM = null;

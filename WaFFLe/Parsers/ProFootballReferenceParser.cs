@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace WaFFL.Evaluation
@@ -33,7 +34,7 @@ namespace WaFFL.Evaluation
         {
             this.context = season;
             this.callback = callback;
-            this.httpClient = new HttpCache(new HttpDelay(new HttpClient()));
+            this.httpClient = new HttpCache(new HttpDelay(new WebViewHttpClient()));
         }
 
         /// <summary />
@@ -182,10 +183,11 @@ namespace WaFFL.Evaluation
 
         private List<XElement> ExtractPlayerOffense(string xhtml)
         {
-            const string start = "    <table class=\"sortable stats_table\" id=\"player_offense\" data-cols-to-freeze=\",1\">";
-            const string end = "</table>";
+            const string start = "    <table class=\"sortable stats_table now_sortable sticky_table eq1 re1 le1\" id=\"player_offense\" data-cols-to-freeze=\",1\">";
+            const string end = "</tbody></table><style id=\"sticky_style_player_offense\">#player_offense td:nth-child(1):not(.not_sticky), #player_offense th:nth-child(1):not(.not_sticky) { left: 0px; position: sticky; z-index: 1; }";
             string[] exclude = { "   <colgroup><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col><col></colgroup>" };
-            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude);
+            var fixit = new Func<string, string>((r) => r.Replace(end, "</table>"));
+            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude, false, fixit);
 
             var players = parsedElement.Elements("tr")
                                        .Where(IsPlayerRow)
@@ -195,10 +197,19 @@ namespace WaFFL.Evaluation
 
         private List<XElement> ExtractScoringPlays(string xhtml)
         {
-            const string start = "    <table class=\"stats_table\" id=\"scoring\" data-cols-to-freeze=\"1,2\">";
-            const string end = "</table>";
+            const string start = "    <table class=\"stats_table sticky_table eq1 eq2 re2 le1\" id=\"scoring\" data-cols-to-freeze=\"1,2\">";
+            const string end = "</tbody></table><style id=\"sticky_style_scoring\">#scoring td:nth-child(1):not(.not_sticky), #scoring th:nth-child(1):not(.not_sticky) { left: 0px; position: sticky; z-index: 2; }";
             string[] exclude = { "   <colgroup><col><col><col><col><col><col></colgroup>" };
-            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude);
+            var fixit = new Func<string, string>((r) => r.Replace(end, "</table>"));
+
+            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude, true, fixit);
+            if (parsedElement == null)
+            {
+                const string s2 = "    <table class=\"stats_table\" id=\"scoring\" data-cols-to-freeze=\"1,2\">";
+                const string e2 = "</tbody></table>";
+                var fixit2 = new Func<string, string>((r) => r.Replace(e2, "</table>"));
+                parsedElement = ExtractRawData(xhtml, s2, e2, exclude, false, fixit2);
+            }
 
             var scores = parsedElement.Elements("tr")
                                       .ToList();
@@ -218,10 +229,11 @@ namespace WaFFL.Evaluation
 
         private List<XElement> ExtractRawGames(string xhtml)
         {
-            const string start = "    <table class=\"sortable stats_table\" id=\"games\" data-cols-to-freeze=\"1,3\">";
-            const string end = "</table>";
+            const string start = "    <table class=\"sortable stats_table now_sortable sticky_table eq1 eq3 re3 le1\" id=\"games\" data-cols-to-freeze=\"1,3\">";
+            const string end = "</tbody></table><style id=\"sticky_style_games\">#games td:nth-child(1):not(.not_sticky), #games th:nth-child(1):not(.not_sticky) { left: 0px; position: sticky; z-index: 2; }";
             string[] exclude = { "   <colgroup><col><col><col><col><col><col><col><col><col><col><col><col><col><col></colgroup>" };
-            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude);
+            var fixit = new Func<string, string>((r) => r.Replace(end, "</table>"));
+            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude, false, fixit);
 
             var games = parsedElement.Elements("tr")
                                      .Where(IsGameRow)
@@ -333,13 +345,15 @@ namespace WaFFL.Evaluation
 
         private List<XElement> ExtractInjuryReport(string xhtml)
         {
-            const string start = "    <table class=\"sortable stats_table\" id=\"injuries\" data-cols-to-freeze=\"1,2\">";
-            const string end = "</table>";
+            const string start = "    <table class=\"sortable stats_table now_sortable\" id=\"injuries\" data-cols-to-freeze=\"1,2\">";
+            const string end = "</tbody></table>";
             string[] exclude = { "   <colgroup><col><col><col><col><col><col></colgroup>" };
-            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude);
+            var fixit = new Func<string, string>((r) => r.Replace(end, "</table>"));
+            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude, false, fixit);
 
             var injuries = parsedElement.Elements("tr")
-                                     .ToList();
+                                        .Where(e => e.Attribute("class")?.Value != "thead sr_added_headers")
+                                        .ToList();
             return injuries;
         }
 

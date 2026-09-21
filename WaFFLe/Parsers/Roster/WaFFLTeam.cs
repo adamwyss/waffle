@@ -12,6 +12,17 @@ namespace WaFFL.Evaluation
         /// <summary />
         private static IWaFFLRoster provider;
 
+        public static string IsRosteredOn(NFLPlayer player)
+        {
+            string search = player.ESPNIdentifier;
+            if (search == null)
+            {
+                search = player.Name;
+            }
+
+            return IsRosteredOn(search);
+        }
+
         /// <summary />
         public static string IsRosteredOn(string search)
         {

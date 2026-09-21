@@ -16,6 +16,8 @@ namespace WaFFL.Evaluation
 
         public string Identifier { get; private set; }
 
+        public string ESPNIdentifier { get; set; }
+
         public string PlayerPageUri { get; set; }
 
         public string Name { get; set; }

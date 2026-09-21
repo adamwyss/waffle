@@ -97,8 +97,6 @@ namespace WaFFL.Evaluation
                 Console.WriteLine("Cache Expired - {0}", lastWrite);
             }
 
-            // we are somewhat restricted on our web requests.
-            System.Threading.Thread.Sleep(new Random().Next(2000, 5000));
             string data = this.innerClient.DownloadString(uri);
 
             File.WriteAllText(filePath, data);

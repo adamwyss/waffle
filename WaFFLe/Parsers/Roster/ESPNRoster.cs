@@ -51,6 +51,7 @@ namespace WaFFL.Evaluation
             { "Darrell Henderson", "Darrell Henderson Jr." },
             { "James Cook", "James Cook III" },
             { "Aaron Jones", "Aaron Jones Sr." },
+            { "Brian Thomas", "Brian Thomas Jr." },
         };
 
         /// <summary />
@@ -77,8 +78,10 @@ namespace WaFFL.Evaluation
                 {
                     var player = r["playerPoolEntry"]["player"];
                     var name = player["fullName"].ToString();
+                    var id = player["id"].ToString();
 
                     this.playerLookup.Add(name, teamCode);
+                    this.playerLookup.Add(id, teamCode);
                 }
             }
         }

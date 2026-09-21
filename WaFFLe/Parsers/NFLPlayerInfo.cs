@@ -1,14 +1,9 @@
 ﻿using CsvHelper;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Numerics;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace WaFFL.Evaluation.Parsers
 {
@@ -58,14 +53,15 @@ namespace WaFFL.Evaluation.Parsers
 
     public class NFLPlayerInfoLoader
     {
-        public static NFLPlayerInfoLoader Instance = new NFLPlayerInfoLoader();
+        public static readonly NFLPlayerInfoLoader Instance = new NFLPlayerInfoLoader(new HttpCache(new HttpClient(), TimeSpan.FromDays(7)));
 
         public List<PlayerInfo> players;
+        private readonly IHttpClient httpClient;
 
-        private NFLPlayerInfoLoader()
+        public NFLPlayerInfoLoader(IHttpClient httpClient)
         {
-            WebClient client = new WebClient();
-            string json = client.DownloadString("https://github.com/nflverse/nflverse-data/releases/download/players/players.csv");
+            this.httpClient = httpClient;
+            string json = this.httpClient.DownloadString("https://github.com/nflverse/nflverse-data/releases/download/players/players.csv");
 
             using (var reader = new StringReader(json))
             using (var csv = new CsvReader(reader, CultureInfo.InvariantCulture))

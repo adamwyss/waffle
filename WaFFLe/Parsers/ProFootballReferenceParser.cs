@@ -31,10 +31,15 @@ namespace WaFFL.Evaluation
 
         /// <summary />
         public ProFootballReferenceParser(FanastySeason season, Action<string> callback)
+            : this(season, callback, CreateClient())
+        {
+        }
+
+        public ProFootballReferenceParser(FanastySeason season, Action<string> callback, IHttpClient httpClient)
         {
             this.context = season;
             this.callback = callback;
-            this.httpClient = new HttpCache(new HttpDelay(new WebViewHttpClient()));
+            this.httpClient = httpClient;
         }
 
         /// <summary />
@@ -273,25 +278,6 @@ namespace WaFFL.Evaluation
             }
         }
 
-        private FanastyPosition PositionFromString(string code)
-        {
-            switch (code)
-            {
-                case "QB":
-                    return FanastyPosition.QB;
-                case "RB":
-                case "FB":
-                    return FanastyPosition.RB;
-                case "WR":
-                case "TE":
-                    return FanastyPosition.WR;
-                case "K":
-                    return FanastyPosition.K;
-            }
-
-            return FanastyPosition.UNKNOWN;
-        }
-
         private void ParseInjury(XElement injury)
         {
             var fields = injury.Elements().ToList();
@@ -303,8 +289,7 @@ namespace WaFFL.Evaluation
                 var teamCode = fields[1].Element("a").Value;
 
                 var team = this.context.GetTeam(teamCode);
-                var position = PositionFromString(pos);
-                For.Player(player).CheckTeam(team).CheckPosition(position).UpdateIfChanged();
+                For.Player(player).CheckTeam(team).UpdateIfChanged();
 
                 var status = fields[3].Value;
                 if (!string.IsNullOrWhiteSpace(status))
@@ -412,6 +397,18 @@ namespace WaFFL.Evaluation
             }
 
             throw new InvalidOperationException("The specified data was not found");
+        }
+
+        private static IHttpClient CreateClient()
+        {
+            var web = new WebViewHttpClient();
+            var delay = new HttpDelay(web, 2000, 5000);
+            var overrides = new List<Override> {
+                new Override("games.htm", TimeSpan.FromHours(1)),
+                new Override("injuries.htm", TimeSpan.FromHours(1))
+            };
+            var cache = new HttpCache(delay, TimeSpan.FromDays(7), overrides);
+            return cache;
         }
     }
 

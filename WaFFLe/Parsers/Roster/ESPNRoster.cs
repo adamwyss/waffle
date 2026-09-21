@@ -57,6 +57,8 @@ namespace WaFFL.Evaluation
         /// <summary />
         private Dictionary<string, string> playerLookup;
 
+        private IHttpClient httpClient;
+
         private static string GetWaFFLRosterUri()
         {
             return string.Format("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{0}/segments/0/leagues/69765935?view=mSettings&view=mRoster&view=mTeam&view=modular&view=mNav", Global.YEAR);
@@ -64,11 +66,16 @@ namespace WaFFL.Evaluation
 
         /// <summary />
         public ESPNRoster()
+            : this(new HttpCache(new HttpClient(), TimeSpan.FromHours(1)))
+        {
+        }
+
+        public ESPNRoster(IHttpClient httpClient)
         {
             this.playerLookup = new Dictionary<string, string>();
+            this.httpClient = httpClient;
 
-            WebClient client = new WebClient();
-            string json = client.DownloadString(GetWaFFLRosterUri());
+            string json = this.httpClient.DownloadString(GetWaFFLRosterUri());
 
             JObject doc = JObject.Parse(json);
             foreach (var team in doc["teams"])

@@ -96,10 +96,6 @@ namespace WaFFL.Evaluation.Views.ViewModels
         private int PredictNextValue(NFLPlayer player)
         {
             var games = player.GameLog.OrderBy(g => g.Week).ToList();
-            if (games.Count < 3)
-            {
-                return (int)games.Average(g => g.GetFanastyPoints());
-            }
 
             var points = games.Select(g => g.GetFanastyPoints()).ToList();
             double shortTerm = ExponentialMovingAverage(points, 0.5);
@@ -109,44 +105,6 @@ namespace WaFFL.Evaluation.Views.ViewModels
             // similar to what’s used in financial trend analysis(MACD - like smoothing).
             double ema = (shortTerm * 0.3) + (longTerm * 0.7);
             return RoundToInt(ema);
-        }
-
-        double WeightedMovingAverage(NFLPlayer player)
-        {
-            var games = player.GameLog.OrderBy(g => g.Week).ToList();
-            if (games.Count < 3)
-            {
-                return (int)games.Average(g => g.GetFanastyPoints());
-            }
-
-            var last3 = games.Skip(games.Count - 3).Select(g => g.GetFanastyPoints()).ToList();
-            double w1 = 1, w2 = 2, w3 = 3;
-            var wma = (last3[0] * w1 + last3[1] * w2 + last3[2] * w3) / (w1 + w2 + w3);
-            return RoundToInt(wma);
-        }
-
-        private int GetRunningAverageOfGamePoints(NFLPlayer player)
-        {
-            var games = player.GameLog.OrderBy(g => g.Week).ToList();
-            if (games.Count < 3)
-            {
-                return (int)games.Average(g => g.GetFanastyPoints());
-            }
-
-            var points = games.Select(g => g.GetFanastyPoints()).ToList();
-            int count = points.Count;
-            int lastIndex = count - 1;
-            List<double> avgScores = new List<double>();
-            for (int i = 0; i < count; i++)
-            {
-                int before = i == 0 ? lastIndex : i - 1;
-                int after = i == lastIndex ? 0 : i + 1;
-
-                int sum = points[before] + points[i] + points[after];
-                avgScores.Add(sum / 3);
-            }
-
-            return (int)avgScores.Average();
         }
 
         private int RoundToInt(double value)

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using WaFFL.Evaluation.Views.ViewModels;
 
 namespace WaFFL.Evaluation
@@ -67,16 +68,22 @@ namespace WaFFL.Evaluation
         private static void WhenFilterPropertyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
         {
             PlayerView view = (PlayerView)sender;
-            view.ApplyFilter();
+            view.ScheduleFilter();
         }
 
         bool registered = false;
 
         List<PlayerViewModel> allPlayers;
+        private readonly DispatcherTimer filterTimer;
 
         public PlayerView()
         {
             this.Players = new ObservableCollection<PlayerViewModel>();
+            this.filterTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+            this.filterTimer.Tick += this.WhenFilterTimerTick;
 
             this.InitializeComponent();
             this.DataContext = this;
@@ -176,8 +183,32 @@ namespace WaFFL.Evaluation
             this.ApplyFilter();
         }
 
+        private void ScheduleFilter()
+        {
+            this.filterTimer.Stop();
+
+            if (this.Players.Count < 20)
+            {
+                this.ApplyFilter();
+                return;
+            }
+
+            this.filterTimer.Start();
+        }
+
+        private void WhenFilterTimerTick(object sender, EventArgs e)
+        {
+            this.filterTimer.Stop();
+            this.ApplyFilter();
+        }
+
         private void ApplyFilter()
         {
+            if (this.allPlayers == null)
+            {
+                return;
+            }
+
             IEnumerable<PlayerViewModel> filteredList = this.allPlayers.Where(IsNotFiltered);
 
             var remove = this.Players.Except(filteredList).ToArray();
@@ -234,7 +265,13 @@ namespace WaFFL.Evaluation
                 return true;
             }
 
-            return player.Name.IndexOf(Filter, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            if (Filter.StartsWith("team:", StringComparison.OrdinalIgnoreCase))
+            {
+                string teamFilter = Filter.Substring("team:".Length).Trim();
+                return string.Equals(player.RosteredWaFFLTeam, teamFilter, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return player.Name.IndexOf(Filter, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private void WhenCopySpellingCorrectionClicked(object sender, RoutedEventArgs e)
@@ -253,33 +290,38 @@ namespace WaFFL.Evaluation
 
         private void WhenShowScoreDetailsClicked(object sender, RoutedEventArgs e)
         {
-            MenuItem menuItem = sender as MenuItem;
-            if (menuItem != null)
+            var players = new List<NFLPlayer>();
+
+            if (this.dg != null && this.dg.SelectedItems != null && this.dg.SelectedItems.Count > 0)
             {
-                PlayerViewModel viewModel = menuItem.DataContext as PlayerViewModel;
-                if (viewModel != null)
+                foreach (var selectedItem in this.dg.SelectedItems)
                 {
-                    var games = viewModel.PlayerData.GameLog.OrderByDescending(g => g.Week).Take(6);
-                    if (games != null)
+                    var viewModel = selectedItem as PlayerViewModel;
+                    if (viewModel != null && viewModel.PlayerData != null)
                     {
-                        StringBuilder sb = new StringBuilder();
-                        foreach (var game in games)
-                        {
-                            string message = game.GetFanastyPointsDetails();
-                            string title = string.Format("Week {0} vs {1} - {2} points", game.Week, game.Opponent?.TeamCode ?? "?", game.GetFanastyPoints());
-                            sb.AppendLine(title);
-                            sb.AppendLine(message);
-                            sb.AppendLine();
-                        }
-
-                        MessageBox.Show(sb.ToString(), viewModel.PlayerData.Name, MessageBoxButton.OK);
+                        players.Add(viewModel.PlayerData);
                     }
-                    else
-                    {
-                        MessageBox.Show("No games found in gamelog.", "Player Error", MessageBoxButton.OK);
-                    }
-
                 }
+            }
+
+            if (players.Count == 0)
+            {
+                MenuItem menuItem = sender as MenuItem;
+                if (menuItem != null)
+                {
+                    PlayerViewModel viewModel = menuItem.DataContext as PlayerViewModel;
+                    if (viewModel != null && viewModel.PlayerData != null)
+                    {
+                        players.Add(viewModel.PlayerData);
+                    }
+                }
+            }
+
+            if (players.Count > 0)
+            {
+                ScoreDetailsWindow window = new ScoreDetailsWindow(players.Distinct());
+                window.Owner = Window.GetWindow(this);
+                window.ShowDialog();
             }
         }
 

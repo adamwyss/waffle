@@ -220,76 +220,72 @@ namespace WaFFL.Evaluation
             return points;
         }
 
-        private static void AppendGameYards(this StringBuilder sb, int yds, string type, int min, int step)
+        private static string FormatGameYards(int yds, string type, int min, int step)
         {
-            sb.Append(" ");
-            sb.AppendFormat("{0}{1}", yds, type);
+            string result = string.Format("{0}{1}", yds, type);
 
             int bonuses = CountYardageBonuses(yds, min, step);
             if (bonuses > 1)
             {
-                sb.AppendFormat("{{{0}b}} ", bonuses);
+                result += string.Format("{{{0}b}}", bonuses);
             }
             else if (bonuses > 0)
             {
-                sb.Append("{b}");
+                result += "{b}";
             }
+
+            return result;
         }
 
-        private static void AppendScoringYards(this StringBuilder sb, int yds, string type)
+        private static string FormatScoringYards(int yds, string type)
         {
-            sb.AppendFormat("{0}{1}", yds, type);
+            string result = string.Format("{0}{1}", yds, type);
             if (yds > 50)
             {
-                sb.Append("{b}");
+                result += "{b}";
             }
+
+            return result;
         }
 
-        private static void AppendScoringCount(this StringBuilder sb, int count, string type)
+        private static string FormatScoringCount(int count, string type)
         {
             if (count > 1)
             {
-                sb.Append(count);
+                return string.Format("{0}{1}", count, type);
             }
-            sb.Append(type);
+
+            return type;
         }
 
         public static string GetFanastyPointsDetails(this Game game)
         {
-            StringBuilder sb = new StringBuilder();
+            var parts = new List<string>();
 
             var p = game.Passing;
             if (p != null)
             {
                 if (p.YDS != 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendGameYards(p.YDS, "p", 300, 100);
-                    sb.Append(",");
+                    parts.Add(FormatGameYards(p.YDS, "p", 300, 100));
                 }
 
                 if (p.TD_YDS != null)
                 {
                     foreach (int td in p.TD_YDS)
                     {
-                        sb.Append(" ");
-                        sb.AppendScoringYards(td, "tdp");
-                        sb.Append(",");
+                        parts.Add(FormatScoringYards(td, "tdp"));
                     }
                 }
 
                 if (p.TWO_PT_CONV > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(p.TWO_PT_CONV, "twoptconvp");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(p.TWO_PT_CONV, "twoptconvp"));
                 }
 
                 if (p.INT > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendFormat("{0}int", p.INT);
-                    sb.Append(",");
+                    parts.Add(string.Format("{0}int", p.INT));
                 }
             }
 
@@ -298,26 +294,20 @@ namespace WaFFL.Evaluation
             {
                 if (r.YDS != 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendGameYards(r.YDS, "r", 100, 50);
-                    sb.Append(",");
+                    parts.Add(FormatGameYards(r.YDS, "r", 100, 50));
                 }
 
                 if (r.TD_YDS != null)
                 {
                     foreach (int td in r.TD_YDS)
                     {
-                        sb.Append(" ");
-                        sb.AppendScoringYards(td, "tdr");
-                        sb.Append(",");
+                        parts.Add(FormatScoringYards(td, "tdr"));
                     }
                 }
 
                 if (r.TWO_PT_CONV > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(r.TWO_PT_CONV, "twoptconvr");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(r.TWO_PT_CONV, "twoptconvr"));
                 }
             }
 
@@ -326,35 +316,27 @@ namespace WaFFL.Evaluation
             {
                 if (c.YDS != 0)
                 {
-                    sb.Append(" ");
-                    AppendGameYards(sb, c.YDS, "c", 100, 50);
-                    sb.Append(",");
+                    parts.Add(FormatGameYards(c.YDS, "c", 100, 50));
                 }
 
                 if (c.TD_YDS != null)
                 {
                     foreach (int td in c.TD_YDS)
                     {
-                        sb.Append(" ");
-                        AppendScoringYards(sb, td, "tdc");
-                        sb.Append(",");
+                        parts.Add(FormatScoringYards(td, "tdc"));
                     }
                 }
 
                 if (c.TWO_PT_CONV > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(c.TWO_PT_CONV, "twoptconvp");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(c.TWO_PT_CONV, "twoptconvp"));
                 }
             }
 
             var fum = game.Fumbles;
             if (fum != null && fum.LOST > 0)
             {
-                sb.Append(" ");
-                sb.AppendScoringCount(fum.LOST, "fum");
-                sb.Append(",");
+                parts.Add(FormatScoringCount(fum.LOST, "fum"));
             }
 
             var k = game.Kicking;
@@ -362,38 +344,32 @@ namespace WaFFL.Evaluation
             {
                 if (k.XPM > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(k.XPM, "xp");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(k.XPM, "xp"));
                 }
 
                 if (k.FG_YDS != null)
                 {
                     foreach (int fg in k.FG_YDS)
                     {
-                        sb.Append(" ");
-                        sb.AppendFormat("{0}fg", fg);
-
+                        string item = string.Format("{0}fg", fg);
                         int bonuses = CountScoringDistanceBonuses(new List<int> { fg }, 50, 67, 4);
                         if (bonuses > 1)
                         {
-                            sb.AppendFormat("{{{0}b}} ", bonuses);
+                            item += string.Format("{{{0}b}}", bonuses);
                         }
                         else if (bonuses > 0)
                         {
-                            sb.Append("{b}");
+                            item += "{b}";
                         }
-                        sb.Append(",");
+
+                        parts.Add(item);
                     }
                 }
 
                 int missedXp = k.XPA - k.XPM;
                 if (missedXp > 0)
                 {
-                    sb.Append(" ");
-                    sb.Append("-");
-                    sb.AppendScoringCount(missedXp, "xp");
-                    sb.Append(",");
+                    parts.Add(string.Format("-{0}xp", missedXp));
                 }
 
                 int missedFg = k.FGA - k.FGM;
@@ -401,10 +377,8 @@ namespace WaFFL.Evaluation
                 {
                     for (int i = 0; i < missedFg; i++)
                     {
-                        sb.Append(" ");
-                        sb.Append("-46fg");
+                        parts.Add("-46fg");
                     }
-                    sb.Append(",");
                 }
             }
 
@@ -413,32 +387,24 @@ namespace WaFFL.Evaluation
             {
                 if (dst.SACK > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendFormat("{0}s", dst.SACK);
-                    sb.Append(",");
+                    parts.Add(string.Format("{0}s", dst.SACK));
                 }
 
                 if (dst.FUM > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendFormat("{0}fr", dst.FUM);
-                    sb.Append(",");
+                    parts.Add(string.Format("{0}fr", dst.FUM));
                 }
 
                 if (dst.INT > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendFormat("{0}int {1}yds", dst.INT, dst.YDS_INT);
-                    sb.Append(",");
+                    parts.Add(string.Format("{0}int {1}yds", dst.INT, dst.YDS_INT));
                 }
 
                 if (dst.TD_YDS != null)
                 {
                     foreach (int td in dst.TD_YDS)
                     {
-                        sb.Append(" ");
-                        sb.AppendScoringYards(td, "td");
-                        sb.Append(",");
+                        parts.Add(FormatScoringYards(td, "td"));
                     }
                 }
 
@@ -446,37 +412,27 @@ namespace WaFFL.Evaluation
                 {
                     foreach (int td in dst.TD_ST_YDS)
                     {
-                        sb.Append(" ");
-                        sb.AppendFormat("{0}tdst", td);
-                        sb.Append(",");
+                        parts.Add(string.Format("{0}tdst", td));
                     }
                 }
 
                 if (dst.SAFETY > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(dst.SAFETY, "safety");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(dst.SAFETY, "safety"));
                 }
 
                 if (dst.XP > 0)
                 {
-                    sb.Append(" ");
-                    sb.AppendScoringCount(dst.XP, "twoptconvst");
-                    sb.Append(",");
+                    parts.Add(FormatScoringCount(dst.XP, "twoptconvst"));
                 }
             }
-            if (sb.Length > 0)
+
+            if (parts.Count == 0)
             {
-                sb.Remove(0, 1);
-                sb.Length--;
-            }
-            else
-            {
-                sb.Append("DNP");
+                return "DNP";
             }
 
-            return sb.ToString();
+            return string.Join(", ", parts);
         }
 
         /// <summary />

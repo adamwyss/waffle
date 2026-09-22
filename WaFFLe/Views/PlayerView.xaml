@@ -53,7 +53,7 @@
         <Grid Grid.Row="0">
             <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Bottom" Margin="12" Height="32" FontSize="22" />
         </Grid>
-        <DataGrid x:Name="dg" ItemsSource="{Binding}" Grid.Row="1">
+        <DataGrid x:Name="dg" ItemsSource="{Binding}" Grid.Row="1" SelectionMode="Extended" SelectionUnit="FullRow">
             <DataGrid.DataContext>
                 <CollectionViewSource Source="{Binding Players}">
                     <CollectionViewSource.SortDescriptions>

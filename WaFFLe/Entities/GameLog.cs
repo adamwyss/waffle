@@ -198,6 +198,11 @@ namespace WaFFL.Evaluation
         /// Distance of individual field goals
         /// </summary>
         public List<int> FG_YDS { get; set; }
+
+        /// <summary>
+        /// Distance of missed field goals
+        /// </summary>
+        public List<int> FG_MISS_YDS { get; set; }
     }
 
     /// <summary />
@@ -249,5 +254,10 @@ namespace WaFFL.Evaluation
         /// Total safeties
         /// </summary>
         public int SAFETY { get; set; }
+
+        /// <summary>
+        /// Blocks (field goals, extra points)
+        /// </summary>
+        public int BLK { get; set; }
     }
 }

@@ -50,7 +50,6 @@ namespace WaFFL.Evaluation
             {
                 var players = this.context.GetAllPlayers().Where(p => p.GameLog.Count() == 0);
 
-
                 try
                 {
                     this.context.ClearAllPlayerGameLogs(week);
@@ -136,9 +135,15 @@ namespace WaFFL.Evaluation
                 dp.RecordSacksAndFumbles(teamStats);
 
                 this.context.CreateIndex();
+
                 var scores = ExtractScoringPlays(xhtml);
                 var spp = new ScoringPlayParser(this.context, int.Parse(week));
                 spp.RecordScoringPlays(scores);
+
+                var playbyplay = ExtractPlayByPlay(xhtml);
+                var pbpp = new PlayByPlayParser(this.context, int.Parse(week), teamsInGame);
+                pbpp.RecordPlayByPlay(playbyplay);
+
                 this.context.DeleteIndex();
 
             }
@@ -219,6 +224,19 @@ namespace WaFFL.Evaluation
             var scores = parsedElement.Elements("tr")
                                       .ToList();
             return scores;
+        }
+
+        private List<XElement> ExtractPlayByPlay(string xhtml)
+        {
+            const string start = "    <table class=\"sortable stats_table\" id=\"pbp\" data-cols-to-freeze=\"1,2\">";
+            const string end = "</table>";
+            string[] exclude = { "   <colgroup><col><col><col><col><col><col><col><col><col><col></colgroup>" };
+
+            XElement parsedElement = ExtractRawData(xhtml, start, end, exclude);
+
+            var pbp = parsedElement.Elements("tr")
+                                   .ToList();
+            return pbp;
         }
 
         private bool IsPlayerRow(XElement row)
@@ -405,9 +423,9 @@ namespace WaFFL.Evaluation
             var delay = new HttpDelay(web, 2000, 5000);
             var overrides = new List<Override> {
                 new Override("games.htm", TimeSpan.FromHours(1)),
-                new Override("injuries.htm", TimeSpan.FromHours(1))
+                new Override("injuries.htm", TimeSpan.FromDays(1))
             };
-            var cache = new HttpCache(delay, TimeSpan.FromDays(7), overrides);
+            var cache = new HttpCache(delay, TimeSpan.MaxValue, overrides);
             return cache;
         }
     }
@@ -597,7 +615,10 @@ namespace WaFFL.Evaluation
             {
                 // punters and kickers are in the same table, if no values are present, then
                 // this is a punter.
-                return;
+
+                // in order to capture blocked punts, we will need to parse the play by play data, so we will not ignore this player.
+                // we should resolve this soon, so we aren't capturing this data.
+                //return;
             }
 
             NFLPlayer player = ExtractPlayerInfo(element);
@@ -710,7 +731,7 @@ namespace WaFFL.Evaluation
             // defensive fumble recovered, so we will swap the team
             // and values.
 
-            // this shoudl be called after defensive, so D game long
+            // this should be called after defensive, so D game long
             // SHOULD Be populated.
 
             Defense dst1 = GetOrCreateGameDefense(teamCode1);
@@ -800,7 +821,6 @@ namespace WaFFL.Evaluation
             { new Regex(@"([\.\w- ']*) (\d*) yard blocked field goal return", RegexOptions.Compiled), ScoringPlayHandler.TouchdownSpecialTeams },
             { new Regex(@"([\.\w- ']*) (\d*) yard kickoff return", RegexOptions.Compiled), ScoringPlayHandler.TouchdownSpecialTeams },
             { new Regex(@"([\.\w- ']*) (\d*) yard punt return", RegexOptions.Compiled), ScoringPlayHandler.TouchdownSpecialTeams },
-            //Markquese Bell defensive extra point return
         };
 
         // extra point types
@@ -826,6 +846,7 @@ namespace WaFFL.Evaluation
             { new Regex(@"Safety, ([\.\w- ']*) sacked in end zone by ([\w ']*)", RegexOptions.Compiled), ScoringPlayHandler.Safety },
             { new Regex(@"Safety, ([\.\w- ']*) offensive holding in end zone", RegexOptions.Compiled), ScoringPlayHandler.Safety },
 
+            // defensive extra point
             { new Regex(@"([\.\w- ']*) defensive extra point return", RegexOptions.Compiled), ScoringPlayHandler.DefensiveExtraPoint },
         };
 
@@ -1023,7 +1044,7 @@ namespace WaFFL.Evaluation
         {
             var d = GetOrCreateGameDefense(scoringTeam, week);
             d.XP++;
-        }
+        }        
 
         private static NFLPlayer FindPlayerByName(FanastySeason season, string name)
         {
@@ -1157,6 +1178,218 @@ namespace WaFFL.Evaluation
             }
 
             return game;
+        }
+
+        private static void AssertParametersLength(string[] values, int expectedLength)
+        {
+            if (values == null)
+            {
+                throw new ArgumentNullException("Handler was provided null parameters");
+            }
+
+            if (values.Length != expectedLength)
+            {
+                throw new ArgumentException($"Handler was provided {values.Length} parameters.  expected: {expectedLength}");
+            }
+        }
+    }
+
+    public class PlayByPlayParser
+    {
+        public delegate void ParseHandler(FanastySeason season, int week, TeamsInGame teamsInGame, string[] values);
+
+        // scoring types that do not have an extra point
+        private static readonly Dictionary<Regex, ParseHandler> nonScores = new Dictionary<Regex, ParseHandler>()
+        {
+            // field goal miss
+            { new Regex(@"([\.\w- ']*) (\d*) yard field goal no good$", RegexOptions.Compiled), PlayByPlayHandler.FieldGoalMiss },
+
+            // field goal blocked
+            { new Regex(@"([\.\w- ']*) (\d*) yard field goal no good blocked by ([\.\w- ']*)", RegexOptions.Compiled), PlayByPlayHandler.FieldGoalBlock },
+
+            // extra point blocked
+            { new Regex(@"([\.\w- ']*) kicks extra point blocked by ([\.\w- ']*)", RegexOptions.Compiled), PlayByPlayHandler.ExtraPointBlock },
+
+            // punt blocked
+            { new Regex(@"([\.\w- ']*) punts blocked by ([\.\w- ']*)", RegexOptions.Compiled), PlayByPlayHandler.PuntBlock },
+        };
+
+        private readonly FanastySeason _season;
+        private readonly int _week;
+        private readonly TeamsInGame _teamsInGame;
+
+        public PlayByPlayParser(FanastySeason season, int week, TeamsInGame teamsInGame)
+        {
+            _season = season;
+            _week = week;
+            _teamsInGame = teamsInGame;
+        }
+
+        public void RecordPlayByPlay(List<XElement> scores)
+        {
+            foreach (var score in scores)
+            {
+                var x = score.Elements().ToList();
+                if (x.Count < 8)
+                    continue;
+
+                string scoringPlay = x[7].Value;
+
+                Process(scoringPlay);
+            }
+        }
+
+        private bool Process(string scoringPlay)
+        {
+            bool success = TryMatchingScoringHandler(nonScores, scoringPlay);
+            if (success)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryMatchingScoringHandler(Dictionary<Regex, ParseHandler> actions, string text, Action followup = null)
+        {
+            foreach (var set in actions)
+            {
+                Regex re = set.Key;
+                Match match = re.Match(text);
+                if (match.Success)
+                {
+                    int count = match.Groups.Count;
+                    string[] captures = new string[count - 1];
+                    for (int i = 1; i < count; i++)
+                    {
+                        captures[i - 1] = match.Groups[i].Value.Trim();
+                    }
+
+                    set.Value?.Invoke(_season, _week, _teamsInGame, captures);
+                    followup?.Invoke();
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    public static class PlayByPlayHandler
+    {
+        public static PlayByPlayParser.ParseHandler FieldGoalMiss = new PlayByPlayParser.ParseHandler(HandleFieldGoalMiss);
+        public static PlayByPlayParser.ParseHandler FieldGoalBlock = new PlayByPlayParser.ParseHandler(HandleFieldGoalBlock);
+        public static PlayByPlayParser.ParseHandler ExtraPointBlock = new PlayByPlayParser.ParseHandler(HandleExtraPointBlock);
+        public static PlayByPlayParser.ParseHandler PuntBlock = new PlayByPlayParser.ParseHandler(HandlePuntBlock);
+
+        private static void HandleFieldGoalMiss(FanastySeason season, int week, TeamsInGame teamsInGame, string[] values)
+        {
+            AssertParametersLength(values, 2);
+
+            string name = values[0];
+            int distance = int.Parse(values[1]);
+
+            var kicker = FindPlayerByName(season, name);
+            var k = GetOrCreateGameKicking(kicker, week);
+            AddFieldGoalMissYards(k, distance);
+        }
+
+        private static void HandleFieldGoalBlock(FanastySeason season, int week, TeamsInGame teamsInGame, string[] values)
+        {
+            AssertParametersLength(values, 3);
+
+            string name = values[0];
+            int distance = int.Parse(values[1]);
+
+            var kicker = FindPlayerByName(season, name);
+            var k = GetOrCreateGameKicking(kicker, week);
+            AddFieldGoalMissYards(k, distance);
+
+            var blockingTeam = teamsInGame.GetOther(kicker.Team);
+            var teamname = TeamConverter.ConvertToName(blockingTeam.TeamCode);
+            var defense = FindPlayerByName(season, teamname);
+            var d = GetOrCreateGameDefense(defense, week);
+            d.BLK++;
+        }
+
+        private static void HandleExtraPointBlock(FanastySeason season, int week, TeamsInGame teamsInGame, string[] values)
+        {
+            AssertParametersLength(values, 2);
+
+            string name = values[0];
+            var kicker = FindPlayerByName(season, name);
+
+            var blockingTeam = teamsInGame.GetOther(kicker.Team);
+            var teamname = TeamConverter.ConvertToName(blockingTeam.TeamCode);
+            var defense = FindPlayerByName(season, teamname);
+            var d = GetOrCreateGameDefense(defense, week);
+            d.BLK++;
+        }
+
+        private static void HandlePuntBlock(FanastySeason season, int week, TeamsInGame teamsInGame, string[] values)
+        {
+            AssertParametersLength(values, 2);
+
+            string name = values[0];
+            // we purposly leave the punter, so they can be found for this calculation.  not ideal, but a solution.
+            var kicker = FindPlayerByName(season, name);
+
+            var blockingTeam = teamsInGame.GetOther(kicker.Team);
+            var teamname = TeamConverter.ConvertToName(blockingTeam.TeamCode);
+            var defense = FindPlayerByName(season, teamname);
+            var d = GetOrCreateGameDefense(defense, week);
+            d.BLK++;
+        }
+
+        private static NFLPlayer FindPlayerByName(FanastySeason season, string name)
+        {
+            return season.GetPlayerByIndex(name);
+        }
+
+        private static Game GetOrCreateGame(NFLPlayer player, int week)
+        {
+            var game = player.GameLog.SingleOrDefault(g => g.Week == week);
+            if (game == null)
+            {
+                game = new Game();
+                game.Week = week;
+                player.GameLog.Add(game);
+            }
+
+            return game;
+        }
+
+        private static Defense GetOrCreateGameDefense(NFLPlayer player, int week)
+        {
+            var game = GetOrCreateGame(player, week);
+
+            if (game.Defense == null)
+            {
+                game.Defense = new Defense();
+            }
+
+            return game.Defense;
+        }
+
+        private static Kicking GetOrCreateGameKicking(NFLPlayer player, int week)
+        {
+            var game = GetOrCreateGame(player, week);
+            if (game.Kicking == null)
+            {
+                game.Kicking = new Kicking();
+            }
+
+            return game.Kicking;
+        }
+
+        private static void AddFieldGoalMissYards(Kicking kicking, int yards)
+        {
+            if (kicking.FG_MISS_YDS == null)
+            {
+                kicking.FG_MISS_YDS = new List<int>();
+            }
+
+            kicking.FG_MISS_YDS.Add(yards);
         }
 
         private static void AssertParametersLength(string[] values, int expectedLength)

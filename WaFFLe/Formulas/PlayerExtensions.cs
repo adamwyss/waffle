@@ -181,10 +181,7 @@ namespace WaFFL.Evaluation
                 points -= (k.XPA - k.XPM) * 33;
 
                 // Missed FG = minus 1 point per yard(-1x)
-                points -= (k.FGA - k.FGM) * 46;
-
-                // In 2016, the average kick was from 37.7 yards away; the average
-                // successful kick was from 36.2 yards out - while the average miss was from 46.2 yards away.
+                points -= k.FG_MISS_YDS?.Sum() ?? 0;
             }
 
             Defense dst = game.Defense;
@@ -208,7 +205,7 @@ namespace WaFFL.Evaluation
                 points += 50 * CountScoringDistanceBonuses(dst.TD_YDS, 50);
 
                 // Blocked Kick = 50pts
-                // TODO
+                points += dst.BLK * 50;
 
                 // Special Teams TD = 1 point per yard(NO Bonus for 50 + yds)
                 points += dst.TD_ST_YDS?.Sum() ?? 0;
@@ -372,12 +369,12 @@ namespace WaFFL.Evaluation
                     parts.Add(string.Format("-{0}xp", missedXp));
                 }
 
-                int missedFg = k.FGA - k.FGM;
-                if (missedFg > 0)
+                if (k.FG_MISS_YDS != null)
                 {
-                    for (int i = 0; i < missedFg; i++)
+                    foreach (int fg in k.FG_MISS_YDS)
                     {
-                        parts.Add("-46fg");
+                        string item = string.Format("-{0}fg", fg);
+                        parts.Add(item);
                     }
                 }
             }
@@ -424,6 +421,11 @@ namespace WaFFL.Evaluation
                 if (dst.XP > 0)
                 {
                     parts.Add(FormatScoringCount(dst.XP, "twoptconvst"));
+                }
+
+                if (dst.BLK > 0)
+                {
+                    parts.Add(FormatScoringCount(dst.BLK, "blk"));
                 }
             }
 

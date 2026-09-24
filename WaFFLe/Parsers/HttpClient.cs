@@ -116,7 +116,7 @@ namespace WaFFL.Evaluation
                 TimeSpan expiration = GetExpirationForUri(uri);
 
                 DateTime lastWrite = File.GetLastWriteTimeUtc(filePath);
-                bool cacheExpired = expiration == TimeSpan.MaxValue || (DateTime.UtcNow - lastWrite) > expiration;
+                bool cacheExpired = expiration != TimeSpan.MaxValue && (DateTime.UtcNow - lastWrite) > expiration;
                 if (!cacheExpired)
                 {
                     Console.WriteLine("Using Cache - {0}", uri);
@@ -124,7 +124,7 @@ namespace WaFFL.Evaluation
                 }
                 else
                 {
-                    Console.WriteLine("Cache Expired - {0}", lastWrite);
+                    Console.WriteLine("Cache Expired {1} - {0}", uri, lastWrite);
                 }
             }
 

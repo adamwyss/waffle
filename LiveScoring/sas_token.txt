@@ -1,0 +1,41 @@
+===================================================================
+AZURE STORAGE WEBSITE AUTOMATION: SAS TOKEN CREATION DOCUMENTATION
+===================================================================
+
+Follow these steps to generate a Shared Access Signature (SAS) token 
+for upload_score.ps1 to upload to your Azure Static Website ($web container).
+
+STEP 1: NAVIGATE TO LOGISTICS
+-------------------------------------------------------------------
+1. Log in to the Azure Portal (https://azure.com).
+2. In the top search bar, type "Storage accounts" and select it.
+3. Click on your storage account name.
+4. On the left menu under "Security + networking", click "Shared access signature".
+
+STEP 2: CONFIGURE THE PERMISSIONS (STRICT RULES)
+-------------------------------------------------------------------
+Configure the options exactly as follows to ensure secure background uploads:
+
+* Allowed services:       [X] Blob     [ ] File     [ ] Queue    [ ] Table
+* Allowed resource types: [ ] Service  [X] Container [X] Object
+* Allowed permissions:    [X] Read     [X] Write    [ ] Delete   [X] List
+                          [ ] Add      [ ] Create   [ ] Update
+
+* Allowed protocols:      [X] HTTPS only
+* Allowed TLS Version:    Minimum TLS version 1.2
+* Start date:             Leave as current date/time
+* Expiry date:            Set to a long-term future date to 
+                          prevent the automation from expiring.
+* Signing key:            key1
+
+STEP 3: GENERATE AND CONSERVE THE KEY
+-------------------------------------------------------------------
+1. Click the blue "Generate SAS and connection string" button at the bottom.
+2. Locate the text field explicitly labeled "SAS token".
+3. Click the copy icon next to the text. It will look like a long string of 
+   characters starting with a question mark: 
+   (?sv=2026-02-06&ss=b&srt=co&sp=rwl...)
+
+STEP 4: UPDATE THE AUTOMATION ENVIRONMENT
+-------------------------------------------------------------------
+1. Paste the copied token directly into this exact file on a single line.

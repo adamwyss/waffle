@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace WaFFL.Evaluation
 {
@@ -127,6 +129,68 @@ namespace WaFFL.Evaluation
             }
 
             this.nameIndex = this.playerCache.Values.ToDictionary(p => p.Name);
+            foreach (var player in this.playerCache.Values)
+            {
+                if (player.ESPNIdentifier != null)
+                {
+                    this.nameIndex.Add(player.ESPNIdentifier, player);
+                }
+
+                if (HasSuffix(player.Name))
+                {
+                    // when handling scoring data, the suffix's are sometime left off.
+                    var cleanName = CleanNameSuffix(player.Name);
+                    this.nameIndex.Add(cleanName, player);
+                }
+
+                if (player.Position == FanastyPosition.K)
+                {
+                    // when parsing play by play data, it is tracked as "Rob Smith" is recorded as "R.Smith"
+                    // we need to load kickers for processing missed field goals.
+                    var name = FormatPlayerNameWithFirstInitial(player.Name);
+                    if (this.nameIndex.ContainsKey(name))
+                    {
+                        Console.WriteLine("ERROR: Unable to index");
+                    }
+                    else
+                    {
+                        this.nameIndex.Add(name, player);
+                    }
+                }
+            }
+        }
+
+        private static readonly string SuffixPattern = @"[,\s]+\b(Jr|Sr|III)\.?\s*$";
+
+        public static bool HasSuffix(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return false;
+            return Regex.IsMatch(name, SuffixPattern, RegexOptions.IgnoreCase);
+        }
+
+        public static string CleanNameSuffix(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return name;
+            return Regex.Replace(name, SuffixPattern, "", RegexOptions.IgnoreCase).Trim();
+        }
+
+        public static string FormatPlayerNameWithFirstInitial(string fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName))
+                return fullName;
+
+            string cleanedName = CleanNameSuffix(fullName);
+
+            string[] parts = cleanedName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length >= 2)
+            {
+                char firstInitial = char.ToUpper(parts[0][0]);
+                string lastName = string.Join(" ", parts, 1, parts.Length - 1);
+                return $"{firstInitial}.{lastName}";
+            }
+
+            return cleanedName;
         }
 
         /// <summary />

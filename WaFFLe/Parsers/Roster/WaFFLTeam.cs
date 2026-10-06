@@ -28,7 +28,7 @@ namespace WaFFL.Evaluation
         {
             if (provider == null)
             {
-                provider = new ESPNRoster();
+                provider = new ESPNFanastyParser();
             }
 
             return provider.CheckRosterStatus(search);

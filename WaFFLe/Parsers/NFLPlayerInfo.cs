@@ -94,12 +94,77 @@ namespace WaFFL.Evaluation.Parsers
             return FanastyPosition.UNKNOWN;
         }
 
+        public FanastyPosition GetPositionESPN(string identifier)
+        {
+            var player = this.players.SingleOrDefault(p => p.espn_id == identifier);
+            if (player != null)
+            {
+                string code = player.position;
+                switch (code)
+                {
+                    case "QB":
+                        return FanastyPosition.QB;
+                    case "RB":
+                    case "FB":
+                        return FanastyPosition.RB;
+                    case "WR":
+                    case "TE":
+                        return FanastyPosition.WR;
+                    case "K":
+                        return FanastyPosition.K;
+                }
+            }
+
+            return FanastyPosition.UNKNOWN;
+        }
+
         public string GetEspnId(string identifier)
         {
+            if (identifier.Length == 3 && CodeToId.TryGetValue(identifier, out string espnId))
+            {
+                return espnId;
+            }
+
             var player = this.players.SingleOrDefault(p => p.pfr_id == identifier);
             if (player != null)
                 return player.espn_id;
             return null;
         }
+
+        public static readonly Dictionary<string, string> CodeToId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "ARI", "-16022" },
+            { "ATL", "-16001" },
+            { "BAL", "-16033" },
+            { "BUF", "-16002" },
+            { "CAR", "-16029" },
+            { "CHI", "-16003" },
+            { "CIN", "-16004" },
+            { "CLE", "-16005" },
+            { "DAL", "-16006" },
+            { "DEN", "-16007" },
+            { "DET", "-16008" },
+            { "GNB", "-16009" },
+            { "HOU", "-16034" },
+            { "IND", "-16011" },
+            { "JAX", "-16030" },
+            { "KAN", "-16012" },
+            { "LAC", "-16024" },
+            { "LAR", "-16014" },
+            { "LVR", "-16013" },
+            { "MIA", "-16015" },
+            { "MIN", "-16016" },
+            { "NWE", "-16017" },
+            { "NOR", "-16018" },
+            { "NYG", "-16019" },
+            { "NYJ", "-16020" },
+            { "PHI", "-16021" },
+            { "PIT", "-16023" },
+            { "SEA", "-16026" },
+            { "SFO", "-16025" },
+            { "TAM", "-16027" },
+            { "TEN", "-16010" },
+            { "WAS", "-16028" },
+        };
     }
 }

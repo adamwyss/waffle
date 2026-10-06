@@ -326,7 +326,7 @@ namespace WaFFL.Evaluation
 
                 if (c.TWO_PT_CONV > 0)
                 {
-                    parts.Add(FormatScoringCount(c.TWO_PT_CONV, "twoptconvp"));
+                    parts.Add(FormatScoringCount(c.TWO_PT_CONV, "twoptconvc"));
                 }
             }
 
@@ -511,23 +511,6 @@ namespace WaFFL.Evaluation
 
             return true;
         }
-
-        /// <summary />
-        private static int TotalTouches(this Game game)
-        {
-            if (game.Defense != null)
-            {
-                // defense has large number of touches.
-                return 100;
-            }
-
-            int p = game.Passing != null ? game.Passing.ATT : 0;
-            int r = game.Rushing != null ? game.Rushing.CAR : 0;
-            int c = game.Receiving != null ? game.Receiving.REC : 0;
-            int k = game.Kicking != null ? game.Kicking.XPA + game.Kicking.FGA : 0;
-            return p + r + c + k*5;
-        }
-
 
         /// <summary />
         public static bool ProbablyPlays(this NFLPlayer player, FanastyPosition position)

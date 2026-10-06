@@ -7,7 +7,7 @@ using System.Runtime.Serialization.Formatters.Binary;
 namespace WaFFL.Evaluation
 {
     /// <summary />
-    internal class WaFFLPersister
+    public class WaFFLPersister
     {
         public static void SaveSeason(string filepath, FanastySeason data, List<string> markedPlayers)
         {

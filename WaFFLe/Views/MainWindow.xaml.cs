@@ -11,6 +11,7 @@ using System.Windows.Controls.Ribbon;
 using Microsoft.Win32;
 using WaFFL.Evaluation.Parsers;
 using System.Linq;
+using WaFFL.Evaluation.Entities;
 
 namespace WaFFL.Evaluation
 {
@@ -153,24 +154,55 @@ namespace WaFFL.Evaluation
                             }), value);
                     });
 
-                ProFootballReferenceParser parser = new ProFootballReferenceParser(this.season, updateStatus);
-                parser.ParseWeek(GetTargetWeekFromUI());
+                bool useESPN = true;
+
+                if (useESPN)
+                {
+                    ESPNParser parser = new ESPNParser(this.season, true, updateStatus);
+                    parser.ParseWeek(GetTargetWeekFromUI());
+                }
+                else
+                {
+                    ProFootballReferenceParser parser = new ProFootballReferenceParser(this.season, updateStatus);
+                    parser.ParseWeek(GetTargetWeekFromUI());
+                }
+                
                 foreach (var player in this.season.GetAllPlayers())
                 {
-                    if (player.Position == FanastyPosition.UNKNOWN)
+                    if (useESPN)
                     {
-                        var pos = NFLPlayerInfoLoader.Instance.GetPosition(player.Identifier);
-                        player.Position = pos;
+                        if (player.Position == FanastyPosition.UNKNOWN)
+                        {
+                            var pos = NFLPlayerInfoLoader.Instance.GetPositionESPN(player.Identifier);
+                            player.Position = pos;
+                        }
+                        else if (player.Position == FanastyPosition.DST)
+                        {
+                            var code = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
+                            player.ESPNIdentifier = code;
+                        }
                     }
-
-                    var id = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
-                    if (player.ESPNIdentifier != id)
+                    else
                     {
-                        player.ESPNIdentifier = id;
+                        if (player.Position == FanastyPosition.UNKNOWN)
+                        {
+                            var pos = NFLPlayerInfoLoader.Instance.GetPosition(player.Identifier);
+                            player.Position = pos;
+                        }
+
+                        var id = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
+                        if (player.ESPNIdentifier != id)
+                        {
+                            player.ESPNIdentifier = id;
+                        }
                     }
                 }
+
                 ReplacementValueCalculator replacement = new ReplacementValueCalculator();
                 replacement.Calculate(this.season);
+
+                SeasonValidator validator = new SeasonValidator(this.season);
+                validator.Validate();
 
                 if (this.subscribers != null)
                 {
@@ -239,6 +271,9 @@ namespace WaFFL.Evaluation
         {
             this.appState.Load();
 
+            var nfls = new NflSchedule();
+            this.TargetSyncWeek = nfls.GetCurrentNflWeek();
+
             if (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.LeftShift))
             {
                 // if shift is down, do not auto open.
@@ -285,6 +320,8 @@ namespace WaFFL.Evaluation
         private void RefreshCommandExecuted(object sender, ExecutedRoutedEventArgs e)
         {
             this.IsRefreshOptionsVisible = false;
+            this.ParsingStatusText = "Starting import...";
+            this.IsRefreshingData = true;
 
             bool forceFullRefresh = System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.LeftShift);
             if (forceFullRefresh)

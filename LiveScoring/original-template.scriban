@@ -1,0 +1,103 @@
+<html>
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async="" src='https://www.googletagmanager.com/gtag/js?id=G-9V67JKJE47'></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-9V67JKJE47');
+  </script>
+  <title>WaFFL Week {{ week }}</title>
+  <style>
+    .team-name {
+      font-size: larger;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .team-score {
+      font-size: larger;
+      text-align: center;
+    }
+
+    .player-active {
+      background-color: #EAB308 !important;
+      color: #ffffff !important;
+    }
+
+    .player-detail {
+      color: gray;
+    }
+
+    .player-detail-empty {
+      color: lightgray;
+    }
+
+    .spacer {
+      width: 10px;
+    }
+  </style>
+</head>
+<body>
+  <b>WaFFL Week {{ week }}</b> <br/>
+  Last Updated: {{ current_date_time }} <br/>
+  <br/>
+
+  <table>
+    {{ for matchup in matches }}
+      <tr>
+        <td>
+          <table>
+            <tr>
+              <td class='team-name'>{{ matchup.away.code }}</td>
+              <td></td>
+              <td class='team-score'>{{ matchup.away.score }}{{ if !matchup.away.completed }}+{{ end }}</td>
+            </tr>
+            {{ for player in matchup.away.players }}
+              <tr>
+                {{ if player.highlighted }}
+                  <td class='player-active'>{{ player.position }}:{{ player.name }}</td>
+                {{ else }}
+                  <td>{{ player.position }}:{{ player.name }}</td>
+                {{ end }}
+                <td>{{ player.points }}</td>
+                {{ if player.has_points }}
+                  <td class='player-detail'>{{ player.detail }}</td>
+                {{ else }}
+                  <td class='player-detail-empty'></td>
+                {{ end }}
+              </tr>
+            {{ end }}
+          </table>
+        </td>
+        <td class='spacer'></td>
+        <td>
+          <table>
+            <tr>
+              <td class='team-name'>{{ matchup.home.code }}</td>
+              <td></td>
+              <td class='team-score'>{{ matchup.home.score }}{{ if !matchup.home.completed }}+{{ end }}</td>
+            </tr>
+            {{ for player in matchup.home.players }}
+              <tr>
+                {{ if player.highlighted }}
+                  <td class='player-active'>{{ player.position }}:{{ player.name }}</td>
+                {{ else }}
+                  <td class=''>{{ player.position }}:{{ player.name }}</td>
+                {{ end }}
+                <td>{{ player.points }}</td>
+                {{ if player.has_points }}
+                  <td class='player-detail'>{{ player.detail }}</td>
+                {{ else }}
+                  <td class='player-detail-empty'></td>
+                {{ end }}
+              </tr>
+            {{ end }}
+          </table>
+        </td>
+      </tr>
+    {{ end }}
+  </table>
+</body>
+</html>

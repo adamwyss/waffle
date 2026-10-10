@@ -40,6 +40,8 @@ namespace WaFFL.Evaluation.Parsers
         }
 
         public HashSet<string> ActiveGames { get; } = new HashSet<string>();
+        public HashSet<string> CompletedGames { get; } = new HashSet<string>();
+        public Dictionary<string, DateTimeOffset> ScheduledGames { get; } = new Dictionary<string, DateTimeOffset>();
 
         /// <summary />
         public void ParseWeek(int week)
@@ -107,19 +109,36 @@ namespace WaFFL.Evaluation.Parsers
             string json = this.httpClient.DownloadString(summaryUri);
             JObject summary = JObject.Parse(json);
 
+            var boxscoreJson = summary["boxscore"];
+
+            var teams = boxscoreJson["teams"] as JArray;
+
+            string team1 = teams[0]["team"]["displayName"].ToString();
+            string team1Code = TeamConverter.ConvertToCode(team1);
+            string team2 = teams[1]["team"]["displayName"].ToString();
+            string team2Code = TeamConverter.ConvertToCode(team2);
+
+            if (this.callback != null)
+                this.callback($"Week {week} - {team1} vs {team2}");
+
             var gameState = summary["meta"]?["gameState"].ToString();
             if (gameState == "pre")  // "pre", "post", "in" for active
             {
-                var cc = this.httpClient.GetService<ICacheTTL>();
-                if (cc != null)
+                var gameStart = GetGameStartTime(summary);
+
+                // check to see if game is starting in next 30 minutes,
+                // if so, don't adjust our cache
+                if (gameStart - DateTime.UtcNow > TimeSpan.FromMinutes(30))
                 {
-                    var gameStart = GetGameStartTime(summary);
-                    // game is not starting in next 30 minutes
-                    if (gameStart - DateTime.UtcNow > TimeSpan.FromMinutes(30))
+                    var cc = this.httpClient.GetService<ICacheTTL>();
+                    if (cc != null)
                     {
                         cc.PinLastRequestUntil(gameStart);
                     }
                 }
+
+                this.ScheduledGames.Add(team1Code, gameStart);
+                this.ScheduledGames.Add(team2Code, gameStart);
 
                 // we hit a game that has not started, we will not parse it
                 // there is no order, so we need to check all of them.
@@ -134,37 +153,21 @@ namespace WaFFL.Evaluation.Parsers
                     // lets freeze the cache until the end of the weekend.
                     cc.PinLastRequestUntil(DateTime.UtcNow.AddDays(7));
                 }
+
+                this.CompletedGames.Add(team1Code);
+                this.CompletedGames.Add(team2Code);
             }
-            else if (gameState == "in" && this.completedGamesOnly)
-            {
-                // if game is in progress, we will expire cache.
-                return;
-            }
-
-            var boxscoreJson = summary["boxscore"];
-            if (boxscoreJson == null)
-            {
-                throw new InvalidOperationException("game event boxscore missing");
-            }
-
-            var teams = boxscoreJson["teams"] as JArray;
-            if (teams == null || teams.Count < 2)
-            {
-                throw new InvalidOperationException("not enough teams in this game");
-            }
-
-            string team1 = teams[0]["team"]["displayName"].ToString();
-            string team1Code = TeamConverter.ConvertToCode(team1);
-            string team2 = teams[1]["team"]["displayName"].ToString();
-            string team2Code = TeamConverter.ConvertToCode(team2);
-
-            if (this.callback != null)
-                this.callback($"Week {week} - {team1} vs {team2}");
-
-            if (gameState == "in")
+            else if (gameState == "in")
             {
                 this.ActiveGames.Add(team1Code);
                 this.ActiveGames.Add(team2Code);
+
+                if (this.completedGamesOnly)
+                {
+                    // if game is in progress, we won't process since 
+                    // setting says completed games only.
+                    return;
+                }
             }
 
             ParseBoxscore(boxscoreJson, week);

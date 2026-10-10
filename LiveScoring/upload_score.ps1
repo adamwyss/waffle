@@ -1,19 +1,21 @@
-# 1. Define file paths dynamically using the script folder
-$filePath = Join-Path $PSScriptRoot "index.html"
-$tokenPath = Join-Path $PSScriptRoot "sas_token.txt"
-
-# 2. Get the current timestamp and update the html file
+# get location of the wafflscore executable
 $wafflscorePath = Join-Path $PSScriptRoot "bin\Debug\wafflscore.exe"
-& $wafflscorePath --output $filePath
 
-# 3. Load the SAS token from your file and trim any hidden spaces
+# load the SAS token from file and inject into mem env vars.
+$tokenPath = Join-Path $PSScriptRoot "sas_token.txt"
 $sasToken = (Get-Content -Path $tokenPath -Raw).Trim()
-
-# 4. Inject the token straight into memory environment variables (hiding it from the CMD line)
 $env:AZURE_STORAGE_SAS_TOKEN = $sasToken
 
-# 5. Upload using the CLI (Notice we completely removed the --sas-token flag here)
+# desktop output and upload
+$filePath = Join-Path $PSScriptRoot "index.html"
+& $wafflscorePath --output $filePath
 az storage blob upload --account-name waffl --container-name '$web' --file $filePath --name index.html --overwrite
 
-# 6. Clean up the environment variable out of memory when finished
+
+# mobile output and upload
+$mobileFilePath = Join-Path $PSScriptRoot "mobile.html"
+& $wafflscorePath --output $mobileFilePath --template mobile
+az storage blob upload --account-name waffl --container-name '$web' --file $mobileFilePath --name mobile.html --overwrite
+
+# clean up env var
 Remove-Item Env:\AZURE_STORAGE_SAS_TOKEN

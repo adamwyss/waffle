@@ -1,8 +1,12 @@
-﻿using System;
+using Scriban;
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
+using System.Runtime.CompilerServices;
+using System.Windows.Markup;
 using WaFFL.Evaluation;
 using WaFFL.Evaluation.Parsers;
 
@@ -10,25 +14,45 @@ namespace WaFFL
 {
     internal class Program
     {
+        private const string TemplateFilename = "original-template.scriban";
+
         static void Main(string[] args)
         {
             string filePath = null;
+            string templateFilename = TemplateFilename;
+            bool processStart = false;
 
-            // Loop through the arguments to find the "--output" flag
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Ensure there is another argument after the flag representing the path
+                    processStart = false;
                     if (i + 1 < args.Length)
                     {
-                        filePath = args[i + 1];
+                        i += 1;
+                        filePath = args[i];
                     }
-                    break;
+                }
+                else if (args[i].Equals("--launch", StringComparison.OrdinalIgnoreCase))
+                {
+                    processStart = true;
+                    if (i + 1 < args.Length)
+                    {
+                        i += 1;
+                        filePath = args[i];
+                    }
+                }
+                else if (args[i].Equals("--template", StringComparison.OrdinalIgnoreCase))
+                {
+                    processStart = true;
+                    if (i + 1 < args.Length)
+                    {
+                        i += 1;;
+                        templateFilename = args[i] + "-template.scriban";
+                    }
                 }
             }
 
-            // If the flag wasn't found or the path is missing, show instructions and exit
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 Console.WriteLine("Error: Missing required output file path.");
@@ -36,17 +60,14 @@ namespace WaFFL
                 return;
             }
 
-            // Format the current date and time without military time
-            string currentDateTime = DateTime.Now.ToString("MMM d, h:mmtt");
-
-            // Overwrite the file contents with the current timestamp (creates the file if it doesn't exist)
-            WaFFL.Evaluation.Parsers.NflSchedule s = new WaFFL.Evaluation.Parsers.NflSchedule();
-            var week = s.GetCurrentNflWeek();
+            var schedule = new WaFFL.Evaluation.Parsers.NflSchedule();
+            var week = schedule.GetCurrentNflWeek();
 
             FanastySeason season = new FanastySeason() { Year = Global.YEAR };
             WaFFLPersister.TryLoadSeason(@"C:\Users\adwyss\OneDrive - Microsoft\Documents\WaFFL\waffl-ESPN.fanastyseason2026", out season, out var ignore);
 
-            var overrides = new List<Override> {
+            var overrides = new List<Override>
+            {
                 new Override("/events", TimeSpan.FromDays(1)),
             };
             var client = new DynamicTTLHttpCache(new HttpDelay(new HttpClient(), 200, 400), TimeSpan.FromMinutes(25), overrides);
@@ -54,6 +75,8 @@ namespace WaFFL
             parser.ParseWeek(week);
 
             var active = parser.ActiveGames;
+            var completed = parser.CompletedGames;
+            var scheduled = parser.ScheduledGames;
 
             foreach (var player in season.GetAllPlayers())
             {
@@ -69,63 +92,185 @@ namespace WaFFL
                 }
             }
 
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine("<html>");
-            sb.AppendLine("<head>");
-            AppendGoogleAnalytics(sb);
-            sb.AppendFormat("<title>WaFFL Week {0}</title>", week);
-            sb.AppendLine("</head>");
-            sb.AppendLine("<body>");
-            sb.AppendFormat("<b>WaFFL Week {0}</b> <br/>", week);
-            sb.AppendFormat("Last Updated: {0} <br/>", currentDateTime);
-            sb.AppendLine("<br/>");
+            var model = BuildModel(week, season, active, completed, scheduled);
+            var templatePath = GetTemplatePath(templateFilename);
+            var templateContent = File.ReadAllText(templatePath);
+            var template = Template.Parse(templateContent);
+            var rendered = template.Render(model);
 
-            var fanasty = new ESPNFanastyParser();
-            sb.AppendFormat("<table>");
-            season.CreateIndex();
-            foreach (var matchup in fanasty.GameForWeek(week))
-            {
-                    
-                sb.AppendLine("<tr>");
-                sb.AppendLine("<td>");
-                TeamScore(sb, GetPlayers(season, matchup.AwayLineup), matchup.Away.Code, week, active);
-                sb.AppendLine("</td>");
-                sb.AppendLine("<td style='width:10px'></td>");
-                sb.AppendLine("<td>");
-                TeamScore(sb, GetPlayers(season, matchup.HomeLineup), matchup.Home.Code, week, active);
-                sb.AppendLine("</td>");
-                sb.AppendLine("</tr>");
-
-            }
-            season.DeleteIndex();
-            sb.AppendLine("</table>");
-            sb.AppendLine("</body>");
-            sb.AppendLine("</html>");
-
-            if (filePath == "CONSOLE")
-            {
-                Console.WriteLine(sb.ToString());
-            }
-            else
-            {
-                File.WriteAllText(filePath, sb.ToString());
-            }
-            
+            File.WriteAllText(filePath, rendered);
+            if (processStart)
+                Process.Start(filePath);
             Console.WriteLine($"Successfully wrote to: {filePath}");
+        }
+
+        private static object BuildModel(int week, FanastySeason season, HashSet<string> activeGames, HashSet<string> completedGames, Dictionary<string, DateTimeOffset> scheduledGames)
+        {
+            var fanasty = new ESPNFanastyParser();
+            var matches = new List<object>();
+
+            string currentDateTime = DateTime.Now.ToString("MMM d, h:mmtt");
+
+            season.CreateIndex();
+            try
+            {
+                foreach (var matchup in fanasty.GameForWeek(week))
+                {
+                    var awayPlayers = GetPlayers(season, matchup.AwayLineup);
+                    var homePlayers = GetPlayers(season, matchup.HomeLineup);
+
+                    matches.Add(new
+                    {
+                        Away = BuildTeamModel(awayPlayers, matchup.Away.Code, week, activeGames, completedGames, scheduledGames),
+                        Home = BuildTeamModel(homePlayers, matchup.Home.Code, week, activeGames, completedGames, scheduledGames)
+                    });
+                }
+            }
+            finally
+            {
+                season.DeleteIndex();
+            }
+
+            return new
+            {
+                Week = week,
+                CurrentDateTime = currentDateTime,
+                Matches = matches
+            };
+        }
+
+        private static object BuildTeamModel(IEnumerable<NFLPlayer> players, string team, int week, HashSet<string> activeGames, HashSet<string> completedGames, Dictionary<string, DateTimeOffset> scheduledGames)
+        {
+            var lineupPlayers = players.ToList();
+
+            var points = lineupPlayers
+                .SelectMany(p => p.GameLog)
+                .Where(g => g.Week == week)
+                .Sum(g => g.GetFanastyPoints());
+
+            var completed = lineupPlayers.All(p => completedGames.Contains(p.Team.TeamCode));
+
+            return new
+            {
+                Code = team,
+                Score = points,
+                Completed = completed,
+                Players = lineupPlayers.Select(p => BuildPlayerModel(p, week, activeGames.Contains(p.Team.TeamCode), GetGameTime(p, scheduledGames))).ToList()
+            };
+        }
+
+        public static DateTimeOffset GetGameTime(NFLPlayer player, Dictionary<string, DateTimeOffset> scheduledGames)
+        {
+            var teamCode = player.Team.TeamCode;
+            bool exists = scheduledGames.TryGetValue(teamCode, out DateTimeOffset gameTime);
+            if (exists)
+            {
+                return gameTime;
+            }
+
+            return default;
+        }
+
+        private static object BuildPlayerModel(NFLPlayer player, int week, bool inActiveGame, DateTimeOffset gameTime)
+        {
+            var pos = player.GetPositionOrBestGuess().ToString();
+            var name = player.Name;
+            var shortname = GenerateShortenName(name, player.Position == FanastyPosition.DST);
+
+            var game = player.GameLog.SingleOrDefault(g => g.Week == week);
+            if (game != null)
+            {
+                var points = game.GetFanastyPoints();
+                var details = game.GetFanastyPointsDetails();
+                if (details == "DNP" && inActiveGame)
+                {
+                    details = "...";
+                }
+
+                return new
+                {
+                    Position = pos,
+                    Name = name,
+                    ShortName = shortname,
+                    Points = points,
+                    Detail = details,
+                    Highlighted = inActiveGame,
+                    HasPoints = true,
+                };
+            }
+
+            string gameTimeStr = "";
+            if (gameTime != default)
+            {
+                // Sun 10:00 AM, Mon 5:15 PM, etc
+                gameTimeStr = gameTime.ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
+            }
+
+            // these players do 
+            return new
+            {
+                Position = pos,
+                Name = name,
+                ShortName = shortname,
+                Points = "--",
+                Detail = inActiveGame ? "..." : gameTimeStr,    
+                Highlighted = inActiveGame,
+                HasPoints = false
+            };
+        }
+
+        private static string GenerateShortenName(string name, bool isDST)
+        {
+            if (isDST)
+            {
+                return name.Split(' ').Last();
+            }
+
+            return FanastySeason.FormatPlayerNameWithFirstInitial(name);
+        }
+
+        private static string GetTemplatePath(string templateName)
+        {
+            var outputDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            var candidatePaths = new[]
+            {
+                Path.Combine(outputDirectory, templateName),
+                Path.Combine(Directory.GetCurrentDirectory(), templateName),
+                Path.Combine(outputDirectory, "..", templateName),
+
+                // fallbacks
+                Path.Combine(outputDirectory, TemplateFilename),
+                Path.Combine(Directory.GetCurrentDirectory(), TemplateFilename),
+                Path.Combine(outputDirectory, "..", TemplateFilename)
+            };
+
+            foreach (var path in candidatePaths)
+            {
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            throw new FileNotFoundException("Unable to locate the Scriban template file.", templateName);
         }
 
         private static List<NFLPlayer> GetPlayers(FanastySeason season, List<string> playerIds)
         {
-            return playerIds.Select(id => season.GetPlayerByIndex(id)).OrderBy(p => GetPositionOrder(p)).ThenBy(p => p.Name).ToList();
+            if (playerIds == null)
+            {
+                return new List<NFLPlayer>();
+            }
+
+            return playerIds
+                .Select(id => season.GetPlayerByIndex(id))
+                .OrderBy(p => GetPositionOrder(p))
+                .ThenBy(p => p.Name)
+                .ToList();
         }
 
         private static int GetPositionOrder(NFLPlayer player)
         {
-            if (player == null)
-            {
-                return 99;
-            }
-
             switch (player.GetPositionOrBestGuess())
             {
                 case FanastyPosition.QB:
@@ -141,73 +286,6 @@ namespace WaFFL
                 default:
                     return 99;
             }
-        }
-
-        public static void AppendGoogleAnalytics(StringBuilder sb)
-        {
-            sb.AppendLine("<!-- Google tag (gtag.js) -->");
-            sb.AppendLine("<script async src='https://www.googletagmanager.com/gtag/js?id=G-9V67JKJE47'></script>");
-            sb.AppendLine("<script>");
-            sb.AppendLine("  window.dataLayer = window.dataLayer || [];");
-            sb.AppendLine("  function gtag(){dataLayer.push(arguments);}");
-            sb.AppendLine("  gtag('js', new Date());");
-            sb.AppendLine("  gtag('config', 'G-9V67JKJE47');");
-            sb.AppendLine("</script>");
-        }
-
-        private static void TeamScore(StringBuilder sb, IEnumerable<NFLPlayer> players, string team, int week, HashSet<string> activeGames)
-        {
-            sb.AppendLine("<table>");
-
-            sb.AppendLine("<tr>");
-            sb.AppendFormat("<td style='font-size:larger;font-weight:bold;text-align:center;'>{0}</td>", team);
-            sb.AppendLine("<td></td>");
-
-            var x = players.SelectMany(p => p.GameLog).Where(g => g.Week == week);
-            var points = x.Sum(g => g.GetFanastyPoints());
-            var completed = x.Count() == players.Count();
-
-            sb.AppendFormat("<td style='font-size:larger;text-align:center;'>{0}{1}</td>", points, completed?"":"+");
-            sb.AppendLine("</tr>");
-
-            foreach (var player in players)
-            {
-                bool active = activeGames.Contains(player.Team.TeamCode);
-
-                RecordPlayerScore(sb, player, week, active);
-            }
-
-            sb.AppendLine("</table>");
-        }
-
-        private static void RecordPlayerScore(StringBuilder sb, NFLPlayer player, int week, bool inActiveGame)
-        {
-            string style = " style='background-color: #EAB308 !important;color: #ffffff !important;'";
-            sb.AppendLine("<tr>");
-
-            if (player == null)
-            {
-                sb.Append("<td colspan='3'>Player not found!</td>");
-            }
-
-            var pos = player.GetPositionOrBestGuess().ToString();
-            var name = player.Name;
-            var display = string.Join(":", pos, name);
-
-            var game = player.GameLog.SingleOrDefault(g => g.Week == week);
-            if (game != null)
-            {
-                var points = game.GetFanastyPoints();
-                var details = game.GetFanastyPointsDetails();
-
-                sb.AppendFormat("<td{3}>{0}</td><td>{1}</td><td style='color:gray'>{2}</td>", display, points, details, inActiveGame ? style : string.Empty);
-            }
-            else
-            {
-                sb.AppendFormat("<td>{0}</td><td>{1}</td><td style='color:lightgray'>{2}</td>", display, "--", "...");
-            }
-
-            sb.AppendLine("</tr>");
         }
     }
 }

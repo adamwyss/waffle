@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -26,7 +27,7 @@ namespace WaFFL.Evaluation.Parsers
         private bool completedGamesOnly;
 
         public ESPNParser(FanastySeason season, bool completedOnly, Action<string> callback)
-            : this(season, completedOnly, callback, new HttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromMinutes(120)))
+            : this(season, completedOnly, callback, new HttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromHours(2)))
         {
         }
 
@@ -46,6 +47,9 @@ namespace WaFFL.Evaluation.Parsers
             bool validWeek = week > 0 && week <= 17;
             if (validWeek)
             {
+                if (this.callback != null)
+                    this.callback($"Week {week} - Checking the NFL schedule...");
+
                 try
                 {
                     this.context.ClearAllPlayerGameLogs(week);
@@ -85,6 +89,18 @@ namespace WaFFL.Evaluation.Parsers
             }
         }
 
+        private DateTimeOffset GetGameStartTime(JObject summary)
+        {
+            var gameTime = summary["header"]["competitions"][0]["status"]["type"]["detail"].ToString();
+            string cleaned = Regex.Replace(gameTime, @"(\d+)(st|nd|rd|th)", "$1");
+            string format = "ddd, MMMM d 'at' h:mm tt 'EDT'";
+            DateTime parsedDate = DateTime.ParseExact(cleaned, format, CultureInfo.InvariantCulture);
+            TimeSpan edtOffset = TimeSpan.FromHours(-4);
+            DateTimeOffset finalResult = new DateTimeOffset(parsedDate, edtOffset);
+
+            return finalResult;
+        }
+
         private void ParseGameEvent(string eventId, int week)
         {
             string summaryUri = string.Format(EventSummaryUri, eventId);
@@ -94,12 +110,34 @@ namespace WaFFL.Evaluation.Parsers
             var gameState = summary["meta"]?["gameState"].ToString();
             if (gameState == "pre")  // "pre", "post", "in" for active
             {
-                return;
+                var cc = this.httpClient.GetService<ICacheTTL>();
+                if (cc != null)
+                {
+                    var gameStart = GetGameStartTime(summary);
+                    // game is not starting in next 30 minutes
+                    if (gameStart - DateTime.UtcNow > TimeSpan.FromMinutes(30))
+                    {
+                        cc.PinLastRequestUntil(gameStart);
+                    }
+                }
+
                 // we hit a game that has not started, we will not parse it
                 // there is no order, so we need to check all of them.
+                return;
+            }
+            else if (gameState == "post")
+            {
+                var cc = this.httpClient.GetService<ICacheTTL>();
+                if (cc != null)
+                {
+                    // the game is over, we no longer need to keep caching,
+                    // lets freeze the cache until the end of the weekend.
+                    cc.PinLastRequestUntil(DateTime.UtcNow.AddDays(7));
+                }
             }
             else if (gameState == "in" && this.completedGamesOnly)
             {
+                // if game is in progress, we will expire cache.
                 return;
             }
 
@@ -122,7 +160,6 @@ namespace WaFFL.Evaluation.Parsers
 
             if (this.callback != null)
                 this.callback($"Week {week} - {team1} vs {team2}");
-
 
             if (gameState == "in")
             {

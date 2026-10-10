@@ -1,10 +1,12 @@
-﻿using System;
+﻿using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.Policy;
 using System.Text;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace WaFFL.Evaluation
 {
@@ -12,7 +14,15 @@ namespace WaFFL.Evaluation
     public interface IHttpClient
     {
         string DownloadString(string uri);
+
+        T GetService<T>() where T : class;
     }
+
+    public interface ICacheTTL
+    {
+        void PinLastRequestUntil(DateTimeOffset date);
+    }
+
 
     public class HttpClient : IHttpClient
     {
@@ -24,6 +34,7 @@ namespace WaFFL.Evaluation
         {
             webClient = new WebClient();
         }
+
         public string DownloadString(string uri)
         {
             string data = this.webClient.DownloadString(uri);
@@ -31,6 +42,11 @@ namespace WaFFL.Evaluation
             Console.WriteLine("Web Requests {0} - {1}", ++this.webRequests, uri);
 
             return data;
+        }
+
+        public T GetService<T>() where T : class
+        {
+            return default(T);
         }
     }
 
@@ -59,6 +75,11 @@ namespace WaFFL.Evaluation
             System.Threading.Thread.Sleep(delay);
             return innerClient.DownloadString(uri);
         }
+
+        public T GetService<T>() where T : class
+        {
+            return this.innerClient.GetService<T>();
+        }
     }
 
     public class Override
@@ -67,7 +88,7 @@ namespace WaFFL.Evaluation
         {
             this.Uri = uri;
             this.Expiration = expiration;
-        }   
+        }
 
         public string Uri { get; set; }
 
@@ -108,24 +129,19 @@ namespace WaFFL.Evaluation
 
         public string DownloadString(string uri)
         {
-            string hash = ComputeSha256Hash(uri);
-            string filePath = Path.Combine(this.cacheDirectory, $"{hash}.html");
+            string filePath = this.GetCacheFileLocation(uri);
 
             if (File.Exists(filePath))
             {
-                TimeSpan expiration = GetExpirationForUri(uri);
-
-                DateTime lastWrite = File.GetLastWriteTimeUtc(filePath);
-                bool cacheExpired = expiration != TimeSpan.MaxValue && (DateTime.UtcNow - lastWrite) > expiration;
+                bool cacheExpired = this.IsCacheExpired(uri, filePath);
                 if (!cacheExpired)
                 {
                     Console.WriteLine("Using Cache - {0}", uri);
                     return File.ReadAllText(filePath);
                 }
-                else
-                {
-                    Console.WriteLine("Cache Expired {1} - {0}", uri, lastWrite);
-                }
+
+                var lastWritten = File.GetLastWriteTime(filePath);
+                Console.WriteLine("Cache Expired {1} - {0}", uri, lastWritten);
             }
 
             string data = this.innerClient.DownloadString(uri);
@@ -135,6 +151,24 @@ namespace WaFFL.Evaluation
             return data;
         }
 
+        public virtual T GetService<T>() where T : class
+        {
+            return this.innerClient.GetService<T>();
+        }
+
+        protected virtual string GetCacheFileLocation(string uri)
+        {
+            string hash = ComputeSha256Hash(uri);
+            return Path.Combine(this.cacheDirectory, $"{hash}.html");
+        }
+
+        protected virtual bool IsCacheExpired(string requestUri, string cacheLocationPath)
+        {
+            TimeSpan expiration = GetExpirationForUri(requestUri);
+            DateTime lastWrite = File.GetLastWriteTimeUtc(cacheLocationPath);
+            return expiration != TimeSpan.MaxValue && (DateTime.UtcNow - lastWrite) > expiration;
+        }
+
         public TimeSpan GetExpirationForUri(string uri)
         {
             var overrride = this.expirationOverrides.SingleOrDefault(o => uri.EndsWith(o.Uri, StringComparison.OrdinalIgnoreCase));
@@ -142,7 +176,7 @@ namespace WaFFL.Evaluation
             {
                 return overrride.Expiration;
             }
-            
+
             return this.defaultExpiration;
         }
 
@@ -158,6 +192,91 @@ namespace WaFFL.Evaluation
 
                 return builder.ToString();
             }
+        }
+    }
+
+    public class CachePin
+    {
+        public DateTimeOffset ExpiresOn { get; set; }
+    }
+
+    public class DynamicTTLHttpCache : HttpCache, ICacheTTL
+    {
+        public string overrideFile;
+
+        public DynamicTTLHttpCache(IHttpClient httpClient, TimeSpan defaultDuration, List<Override> expirationOverrides)
+            : base(httpClient, defaultDuration, expirationOverrides)
+        {
+
+        }
+
+        public override T GetService<T>()
+        {
+            if (typeof(T) == typeof(ICacheTTL))
+            {
+                return this as T;
+            }
+
+            return base.GetService<T>();
+        }
+
+        protected override string GetCacheFileLocation(string uri)
+        {
+            var filePath = base.GetCacheFileLocation(uri);
+            this.overrideFile = filePath + ".pinned";
+            return filePath;
+        }
+
+        protected override bool IsCacheExpired(string requestUrl, string filePath)
+        {
+            bool pinned = IsCachePinned(filePath);
+            if (pinned)
+            {
+                // when the cache is pinned, it will never expire and
+                // we will never go to the network until the pin expires.
+                return false;
+            }
+
+            return base.IsCacheExpired(requestUrl, filePath);
+        }
+
+        public void PinLastRequestUntil(DateTimeOffset date)
+        {
+            if (this.overrideFile == null)
+            {
+                // there was no last request, so we won't do anything.
+                return;
+            }
+
+            var policy = new CachePin()
+            {
+                ExpiresOn = date
+            };
+
+            var json = JsonConvert.SerializeObject(policy);
+            File.WriteAllText(this.overrideFile, json);
+        }
+
+        private bool IsCachePinned(string filePath)
+        {
+            if (File.Exists(this.overrideFile))
+            {
+                string json = File.ReadAllText(this.overrideFile);
+                var policy = JsonConvert.DeserializeObject<CachePin>(json);
+                if (policy.ExpiresOn < DateTime.UtcNow)
+                {
+                    // it has expired, lets remove the file so we
+                    // can avoid accessing disk on future requests
+                    File.Delete(this.overrideFile);
+                }
+                else
+                {
+                    // the policy is active and the cache is pinned.
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

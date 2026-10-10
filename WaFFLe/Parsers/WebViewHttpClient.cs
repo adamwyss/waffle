@@ -135,5 +135,10 @@ namespace WaFFL.Evaluation
 
             this.disposed = true;
         }
+
+        public T GetService<T>() where T : class
+        {
+            return null;
+        }
     }
 }

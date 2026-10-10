@@ -32,7 +32,7 @@ namespace WaFFL
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 Console.WriteLine("Error: Missing required output file path.");
-                Console.WriteLine("Usage: FileDateTimeWriter.exe --output <file_path>");
+                Console.WriteLine("Usage: WaFFLScore.exe --output <file_path>");
                 return;
             }
 
@@ -46,7 +46,10 @@ namespace WaFFL
             FanastySeason season = new FanastySeason() { Year = Global.YEAR };
             WaFFLPersister.TryLoadSeason(@"C:\Users\adwyss\OneDrive - Microsoft\Documents\WaFFL\waffl-ESPN.fanastyseason2026", out season, out var ignore);
 
-            var client = new HttpCache(new HttpDelay(new HttpClient(), 500, 1000), TimeSpan.FromMinutes(25));
+            var overrides = new List<Override> {
+                new Override("/events", TimeSpan.FromDays(1)),
+            };
+            var client = new DynamicTTLHttpCache(new HttpDelay(new HttpClient(), 200, 400), TimeSpan.FromMinutes(25), overrides);
             var parser = new WaFFL.Evaluation.Parsers.ESPNParser(season, false, null, client);
             parser.ParseWeek(week);
 

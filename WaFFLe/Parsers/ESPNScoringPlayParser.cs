@@ -1,9 +1,7 @@
 ﻿using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace WaFFL.Evaluation.Parsers
@@ -23,6 +21,7 @@ namespace WaFFL.Evaluation.Parsers
 
             // td rushes
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd Rush", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
+            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Run", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
 
             // td defense
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd Fumble Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
@@ -30,6 +29,7 @@ namespace WaFFL.Evaluation.Parsers
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd Punt Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd blocked punt return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd blocked field goal return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"^(" + NamePattern + @") Fumble Recovery in End Zone", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefenseEndzoneRecovery },
         };
 
         private static readonly Dictionary<Regex, ParseHandler> xp = new Dictionary<Regex, ParseHandler>()
@@ -47,7 +47,12 @@ namespace WaFFL.Evaluation.Parsers
         private static readonly Dictionary<Regex, ParseHandler> otherscores = new Dictionary<Regex, ParseHandler>()
         {
             { new Regex(@"^(" + NamePattern + @") (\d+) Yd Field Goal", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.FieldGoal },
-            { new Regex(@"^Team Safety$", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^(" + NamePattern + @") Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^Team Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^Offensive Holding enforced in end zone for a Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^Defensive Holding in Endzone for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^Penalty (" + NamePattern + @") Intentional Grounding for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"^(" + NamePattern + @") Sacked by (" + NamePattern + @") For (\d+) Yd Loss for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
         };
 
         private readonly FanastySeason season;
@@ -154,7 +159,7 @@ namespace WaFFL.Evaluation.Parsers
         public static ESPNScoringPlayParser.ParseHandler TouchdownDefense = new ESPNScoringPlayParser.ParseHandler(HandleTouchdownDefense);
         public static ESPNScoringPlayParser.ParseHandler TouchdownSpecialTeams = new ESPNScoringPlayParser.ParseHandler(HandleTouchdownSpecialTeams);
         public static ESPNScoringPlayParser.ParseHandler Safety = new ESPNScoringPlayParser.ParseHandler(HandleSafety);
-
+        public static ESPNScoringPlayParser.ParseHandler TouchdownDefenseEndzoneRecovery = new ESPNScoringPlayParser.ParseHandler(HandleTouchdownDefenseEndzoneRecovery);
 
         private static void HandleTouchdownPass(FanastySeason season, int week, TeamsInGame teamsInGame, NFLTeam scoringTeam, string[] values)
         {
@@ -232,8 +237,8 @@ namespace WaFFL.Evaluation.Parsers
         {
             AssertParametersLength(values, 2);
 
-            var receiver = FindPlayerByName(season, values[0]);
-            var passer = FindPlayerByName(season, values[1]);
+            var passer = FindPlayerByName(season, values[0]);
+            var receiver = FindPlayerByName(season, values[1]);
 
             var opponent = teamsInGame.GetOther(scoringTeam);
 
@@ -279,6 +284,17 @@ namespace WaFFL.Evaluation.Parsers
             var dst = season.GetPlayerByIndex(TeamConverter.ConvertToName(opponent.TeamCode));
             var d = GetOrCreateGameDefense(dst, week, scoringTeam);
             d.SAFETY++;
+        }
+
+        private static void HandleTouchdownDefenseEndzoneRecovery(FanastySeason season, int week, TeamsInGame teamsInGame, NFLTeam scoringTeam, string[] values)
+        {
+            var opponent = teamsInGame.GetOther(scoringTeam);
+
+            var dst = season.GetPlayerByIndex(TeamConverter.ConvertToName(scoringTeam.TeamCode));
+            var d = GetOrCreateGameDefense(dst, week, opponent);
+
+            // fumbles in endzone and recovered in endzone by defense get 1 yard
+            AddTouchdownYards(d, 1);
         }
 
         private static NFLPlayer FindPlayerByName(FanastySeason season, string name)
@@ -351,9 +367,9 @@ namespace WaFFL.Evaluation.Parsers
             defense.TD_ST_YDS.Add(yards);
         }
 
-        private static Passing GetOrCreateGamePassing(NFLPlayer player, int week, NFLTeam opponet)
+        private static Passing GetOrCreateGamePassing(NFLPlayer player, int week, NFLTeam opponent)
         {
-            var game = GetOrCreateGame(player, week, opponet);
+            var game = GetOrCreateGame(player, week, opponent);
             if (game == null)
             {
                 return null;
@@ -367,9 +383,9 @@ namespace WaFFL.Evaluation.Parsers
             return game.Passing;
         }
 
-        private static Rushing GetOrCreateGameRushing(NFLPlayer player, int week, NFLTeam opponet)
+        private static Rushing GetOrCreateGameRushing(NFLPlayer player, int week, NFLTeam opponent)
         {
-            var game = GetOrCreateGame(player, week, opponet);
+            var game = GetOrCreateGame(player, week, opponent);
             if (game.Rushing == null)
             {
                 game.Rushing = new Rushing();
@@ -378,9 +394,9 @@ namespace WaFFL.Evaluation.Parsers
             return game.Rushing;
         }
 
-        private static Receiving GetOrCreateGameReceiving(NFLPlayer player, int week, NFLTeam opponet)
+        private static Receiving GetOrCreateGameReceiving(NFLPlayer player, int week, NFLTeam opponent)
         {
-            var game = GetOrCreateGame(player, week, opponet);
+            var game = GetOrCreateGame(player, week, opponent);
             if (game.Receiving == null)
             {
                 game.Receiving = new Receiving();
@@ -389,9 +405,9 @@ namespace WaFFL.Evaluation.Parsers
             return game.Receiving;
         }
 
-        private static Kicking GetOrCreateGameKicking(NFLPlayer player, int week, NFLTeam opponet)
+        private static Kicking GetOrCreateGameKicking(NFLPlayer player, int week, NFLTeam opponent)
         {
-            var game = GetOrCreateGame(player, week, opponet);
+            var game = GetOrCreateGame(player, week, opponent);
             if (game.Kicking == null)
             {
                 game.Kicking = new Kicking();
@@ -400,9 +416,9 @@ namespace WaFFL.Evaluation.Parsers
             return game.Kicking;
         }
 
-        private static Defense GetOrCreateGameDefense(NFLPlayer player, int week, NFLTeam opponet)
+        private static Defense GetOrCreateGameDefense(NFLPlayer player, int week, NFLTeam opponent)
         {
-            var game = GetOrCreateGame(player, week, opponet);
+            var game = GetOrCreateGame(player, week, opponent);
             if (game.Defense == null)
             {
                 game.Defense = new Defense();
@@ -411,14 +427,14 @@ namespace WaFFL.Evaluation.Parsers
             return game.Defense;
         }
 
-        private static Game GetOrCreateGame(NFLPlayer player, int week, NFLTeam opponet)
+        private static Game GetOrCreateGame(NFLPlayer player, int week, NFLTeam opponent)
         {
             Game game = player.GameLog.SingleOrDefault(g => g.Week == week);
             if (game == null)
             {
                 game = new Game();
                 game.Week = week;
-                game.Opponent = opponet;
+                game.Opponent = opponent;
                 player.GameLog.Add(game);
             }
 

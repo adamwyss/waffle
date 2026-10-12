@@ -16,6 +16,9 @@ namespace WaFFL.Evaluation.Parsers
             { new Regex(@"^([\w'.-]+) (\d+) yard field goal is BLOCKED", RegexOptions.Compiled | RegexOptions.IgnoreCase), PlayByPlayHandlers.FieldGoalBlock },
             { new Regex(@"^([\w'.-]+) punt is BLOCKED", RegexOptions.Compiled | RegexOptions.IgnoreCase), PlayByPlayHandlers.PuntBlock },
             { new Regex(@"([\w'.-]+) extra point is Blocked", RegexOptions.Compiled | RegexOptions.IgnoreCase), PlayByPlayHandlers.ExtraPointBlock },
+
+            // not yet handled - too rare to understand if this will be the text used. handle in code -- dst.XP++
+            // B.Irving left end for 1 yard, TOUCHDOWN.C.McLaughlin extra point is Blocked (I.Rodgers), Center-Z.Triner, Holder-T.Gill. DEFENSIVE TWO-POINT ATTEMPT. K.Ringo recovered the blocked kick. ATTEMPT SUCCEEDS.
         };
 
         private readonly FanastySeason season;

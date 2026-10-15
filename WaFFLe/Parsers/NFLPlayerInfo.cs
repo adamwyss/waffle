@@ -94,6 +94,68 @@ namespace WaFFL.Evaluation.Parsers
             return FanastyPosition.UNKNOWN;
         }
 
+        public string GetNameESPN(string identifier)
+        {
+            var player = this.players.SingleOrDefault(p => p.espn_id == identifier);
+            return player.display_name;
+        }
+
+        public string GetTeamCodeESPN(string identifier)
+        {
+            if (identifier.StartsWith("-160"))
+            {
+                // we have a team, lets go find it
+                return CodeToId.Single(kvp => kvp.Value == identifier).Key;
+            }
+
+            var player = this.players.SingleOrDefault(p => p.espn_id == identifier);
+
+            bool exists = _teamCodeLookup.TryGetValue(player.latest_team, out string code);
+            if (exists)
+            {
+                return code;
+            }
+
+            throw new InvalidOperationException("unknown code");
+        }
+
+        // they look 90% the same.  should we only store and translate the deltas?
+        private Dictionary<string, string> _teamCodeLookup = new Dictionary<string, string>()
+        {
+            { "ARI", "ARI" },
+            { "ATL", "ATL" },
+            { "BAL", "BAL" },
+            { "BUF", "BUF" },
+            { "CAR", "CAR" },
+            { "CHI", "CHI" },
+            { "CIN", "CIN" },
+            { "CLE", "CLE" },
+            { "DAL", "DAL" },
+            { "DEN", "DEN" },
+            { "DET", "DET" },
+            { "GB", "GNB" },
+            { "HOU", "HOU" },
+            { "IND", "IND" },
+            { "JAX", "JAX" },
+            { "KC", "KAN" },
+            { "LV", "LVR" },
+            { "LAC", "LAC" },
+            { "LA", "LAR" },
+            { "MIA", "MIA" },
+            { "MIN", "MIN" },
+            { "NE", "NWE" },
+            { "NO", "NOR" },
+            { "NYG", "NYG" },
+            { "NYJ", "NYJ" },
+            { "PHI", "PHI" },
+            { "PIT", "PIT" },
+            { "SF", "SFO" },
+            { "SEA", "SEA" },
+            { "TB", "TAM" },
+            { "TEN", "TEN" },
+            { "WAS", "WAS" },
+        };
+
         public FanastyPosition GetPositionESPN(string identifier)
         {
             var player = this.players.SingleOrDefault(p => p.espn_id == identifier);

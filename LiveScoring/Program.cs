@@ -2,11 +2,7 @@ using Scriban;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Windows.Markup;
 using WaFFL.Evaluation;
 using WaFFL.Evaluation.Parsers;
 
@@ -47,7 +43,7 @@ namespace WaFFL
                     processStart = true;
                     if (i + 1 < args.Length)
                     {
-                        i += 1;;
+                        i += 1;
                         templateFilename = args[i] + "-template.scriban";
                     }
                 }
@@ -64,7 +60,6 @@ namespace WaFFL
             var week = schedule.GetCurrentNflWeek();
 
             FanastySeason season = new FanastySeason() { Year = Global.YEAR };
-            WaFFLPersister.TryLoadSeason(@"C:\Users\adwyss\OneDrive - Microsoft\Documents\WaFFL\waffl-ESPN.fanastyseason2026", out season, out var ignore);
 
             var overrides = new List<Override>
             {
@@ -77,6 +72,16 @@ namespace WaFFL
             var active = parser.ActiveGames;
             var completed = parser.CompletedGames;
             var scheduled = parser.ScheduledGames;
+
+            // players in the line up who have not played or who are on a bye
+            // will not be in the season.  We will force all players in a lineup
+            // now if they are not already entered.
+            var fanasty = new ESPNFanastyParser();
+            foreach (var matchup in fanasty.GameForWeek(week))
+            {
+                InitializeLineup(matchup.AwayLineup, season);
+                InitializeLineup(matchup.HomeLineup, season);
+            }
 
             foreach (var player in season.GetAllPlayers())
             {
@@ -92,7 +97,9 @@ namespace WaFFL
                 }
             }
 
-            var model = BuildModel(week, season, active, completed, scheduled);
+            var builder = new LiveScoringModelBuilder(season, week);
+            builder.AddGameSchedule(active, completed, scheduled);
+            var model = builder.BuildModel();
             var templatePath = GetTemplatePath(templateFilename);
             var templateContent = File.ReadAllText(templatePath);
             var template = Template.Parse(templateContent);
@@ -104,129 +111,45 @@ namespace WaFFL
             Console.WriteLine($"Successfully wrote to: {filePath}");
         }
 
-        private static object BuildModel(int week, FanastySeason season, HashSet<string> activeGames, HashSet<string> completedGames, Dictionary<string, DateTimeOffset> scheduledGames)
+        public static void InitializeLineup(List<string> lineup, FanastySeason season)
         {
-            var fanasty = new ESPNFanastyParser();
-            var matches = new List<object>();
-
-            string currentDateTime = DateTime.Now.ToString("MMM d, h:mmtt");
-
-            season.CreateIndex();
-            try
+            foreach (var playerId in lineup)
             {
-                foreach (var matchup in fanasty.GameForWeek(week))
+                var id = playerId;
+
+                if (id.StartsWith("-160"))
                 {
-                    var awayPlayers = GetPlayers(season, matchup.AwayLineup);
-                    var homePlayers = GetPlayers(season, matchup.HomeLineup);
-
-                    matches.Add(new
-                    {
-                        Away = BuildTeamModel(awayPlayers, matchup.Away.Code, week, activeGames, completedGames, scheduledGames),
-                        Home = BuildTeamModel(homePlayers, matchup.Home.Code, week, activeGames, completedGames, scheduledGames)
-                    });
-                }
-            }
-            finally
-            {
-                season.DeleteIndex();
-            }
-
-            return new
-            {
-                Week = week,
-                CurrentDateTime = currentDateTime,
-                Matches = matches
-            };
-        }
-
-        private static object BuildTeamModel(IEnumerable<NFLPlayer> players, string team, int week, HashSet<string> activeGames, HashSet<string> completedGames, Dictionary<string, DateTimeOffset> scheduledGames)
-        {
-            var lineupPlayers = players.ToList();
-
-            var points = lineupPlayers
-                .SelectMany(p => p.GameLog)
-                .Where(g => g.Week == week)
-                .Sum(g => g.GetFanastyPoints());
-
-            var completed = lineupPlayers.All(p => completedGames.Contains(p.Team.TeamCode));
-
-            return new
-            {
-                Code = team,
-                Score = points,
-                Completed = completed,
-                Players = lineupPlayers.Select(p => BuildPlayerModel(p, week, activeGames.Contains(p.Team.TeamCode), GetGameTime(p, scheduledGames))).ToList()
-            };
-        }
-
-        public static DateTimeOffset GetGameTime(NFLPlayer player, Dictionary<string, DateTimeOffset> scheduledGames)
-        {
-            var teamCode = player.Team.TeamCode;
-            bool exists = scheduledGames.TryGetValue(teamCode, out DateTimeOffset gameTime);
-            if (exists)
-            {
-                return gameTime;
-            }
-
-            return default;
-        }
-
-        private static object BuildPlayerModel(NFLPlayer player, int week, bool inActiveGame, DateTimeOffset gameTime)
-        {
-            var pos = player.GetPositionOrBestGuess().ToString();
-            var name = player.Name;
-            var shortname = GenerateShortenName(name, player.Position == FanastyPosition.DST);
-
-            var game = player.GameLog.SingleOrDefault(g => g.Week == week);
-            if (game != null)
-            {
-                var points = game.GetFanastyPoints();
-                var details = game.GetFanastyPointsDetails();
-                if (details == "DNP" && inActiveGame)
-                {
-                    details = "...";
+                    // this is a defense, the parser will use the team code as the id for a defense.
+                    // we will mirror this behavior to prevent any issues.
+                    id = NFLPlayerInfoLoader.Instance.GetTeamCodeESPN(id);
                 }
 
-                return new
-                {
-                    Position = pos,
-                    Name = name,
-                    ShortName = shortname,
-                    Points = points,
-                    Detail = details,
-                    Highlighted = inActiveGame,
-                    HasPoints = true,
-                };
+                var p1 = season.GetPlayer(id, p => InitializePlayer(p, season));
             }
-
-            string gameTimeStr = "";
-            if (gameTime != default)
-            {
-                // Sun 10:00 AM, Mon 5:15 PM, etc
-                gameTimeStr = gameTime.ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
-            }
-
-            // these players do 
-            return new
-            {
-                Position = pos,
-                Name = name,
-                ShortName = shortname,
-                Points = "--",
-                Detail = inActiveGame ? "..." : gameTimeStr,    
-                Highlighted = inActiveGame,
-                HasPoints = false
-            };
         }
 
-        private static string GenerateShortenName(string name, bool isDST)
+        private static void InitializePlayer(NFLPlayer player, FanastySeason season)
         {
-            if (isDST)
-            {
-                return name.Split(' ').Last();
-            }
+            var id = player.Identifier;
+            bool isNflTeam = id.Length == 3;
 
-            return FanastySeason.FormatPlayerNameWithFirstInitial(name);
+            if (isNflTeam)
+            {
+                var teamCode = id;
+                player.Name = TeamConverter.ConvertToName(id);
+                player.Position = FanastyPosition.DST;
+                player.Team = season.GetTeam(id);
+            }
+            else
+            {
+                var nfl = NFLPlayerInfoLoader.Instance;
+
+                var teamCode = nfl.GetTeamCodeESPN(id);
+                player.Name = nfl.GetNameESPN(id);
+                player.Position = nfl.GetPositionESPN(id);
+                player.ESPNIdentifier = id;
+                player.Team = season.GetTeam(teamCode);
+            }
         }
 
         private static string GetTemplatePath(string templateName)
@@ -237,8 +160,6 @@ namespace WaFFL
                 Path.Combine(outputDirectory, templateName),
                 Path.Combine(Directory.GetCurrentDirectory(), templateName),
                 Path.Combine(outputDirectory, "..", templateName),
-
-                // fallbacks
                 Path.Combine(outputDirectory, TemplateFilename),
                 Path.Combine(Directory.GetCurrentDirectory(), TemplateFilename),
                 Path.Combine(outputDirectory, "..", TemplateFilename)
@@ -253,39 +174,6 @@ namespace WaFFL
             }
 
             throw new FileNotFoundException("Unable to locate the Scriban template file.", templateName);
-        }
-
-        private static List<NFLPlayer> GetPlayers(FanastySeason season, List<string> playerIds)
-        {
-            if (playerIds == null)
-            {
-                return new List<NFLPlayer>();
-            }
-
-            return playerIds
-                .Select(id => season.GetPlayerByIndex(id))
-                .OrderBy(p => GetPositionOrder(p))
-                .ThenBy(p => p.Name)
-                .ToList();
-        }
-
-        private static int GetPositionOrder(NFLPlayer player)
-        {
-            switch (player.GetPositionOrBestGuess())
-            {
-                case FanastyPosition.QB:
-                    return 0;
-                case FanastyPosition.RB:
-                    return 1;
-                case FanastyPosition.WR:
-                    return 2;
-                case FanastyPosition.K:
-                    return 3;
-                case FanastyPosition.DST:
-                    return 4;
-                default:
-                    return 99;
-            }
         }
     }
 }

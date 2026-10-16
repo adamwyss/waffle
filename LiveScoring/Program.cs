@@ -14,46 +14,43 @@ namespace WaFFL
 
         static void Main(string[] args)
         {
-            string filePath = null;
-            string templateFilename = TemplateFilename;
+            List<string> filePaths = new List<string>();
+            List<string> templates = new List<string>();
             bool processStart = false;
 
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i].Equals("--output", StringComparison.OrdinalIgnoreCase))
                 {
-                    processStart = false;
-                    if (i + 1 < args.Length)
+                    while (i + 1 < args.Length && !args[i + 1].StartsWith("--"))
                     {
                         i += 1;
-                        filePath = args[i];
+                        filePaths.Add(args[i]);
                     }
                 }
-                else if (args[i].Equals("--launch", StringComparison.OrdinalIgnoreCase))
+                else if (args[i].Equals("--start", StringComparison.OrdinalIgnoreCase))
                 {
                     processStart = true;
-                    if (i + 1 < args.Length)
-                    {
-                        i += 1;
-                        filePath = args[i];
-                    }
                 }
                 else if (args[i].Equals("--template", StringComparison.OrdinalIgnoreCase))
                 {
-                    processStart = true;
-                    if (i + 1 < args.Length)
+                    while (i + 1 < args.Length && !args[i + 1].StartsWith("--"))
                     {
                         i += 1;
-                        templateFilename = args[i] + "-template.scriban";
+                        templates.Add(args[i] + "-template.scriban");
                     }
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(filePath))
+            if (filePaths.Count == 0)
             {
-                Console.WriteLine("Error: Missing required output file path.");
-                Console.WriteLine("Usage: WaFFLScore.exe --output <file_path>");
+                Console.WriteLine("Usage: WaFFLScore.exe --output <file_path> --launch <file_path>");
                 return;
+            }
+
+            if (templates.Count == 0)
+            {
+                templates.Add(TemplateFilename);
             }
 
             var schedule = new WaFFL.Evaluation.Parsers.NflSchedule();
@@ -100,15 +97,31 @@ namespace WaFFL
             var builder = new LiveScoringModelBuilder(season, week);
             builder.AddGameSchedule(active, completed, scheduled);
             var model = builder.BuildModel();
-            var templatePath = GetTemplatePath(templateFilename);
-            var templateContent = File.ReadAllText(templatePath);
-            var template = Template.Parse(templateContent);
-            var rendered = template.Render(model);
 
-            File.WriteAllText(filePath, rendered);
-            if (processStart)
-                Process.Start(filePath);
-            Console.WriteLine($"Successfully wrote to: {filePath}");
+
+            for (int i = 0, j = 0; i < filePaths.Count; i++)
+            {
+                string filepath = filePaths[i];
+
+                var templatePath = GetTemplatePath(templates[j]);
+                var templateContent = File.ReadAllText(templatePath);
+                var template = Template.Parse(templateContent);
+                var rendered = template.Render(model);
+
+                File.WriteAllText(filepath, rendered);
+
+                if (processStart)
+                    Process.Start(filepath);
+
+                Console.WriteLine($"Rendered {templatePath} to {filepath}");
+
+                if (templates.Count > j+1)
+                {
+                    j++;
+                }
+            }
+
+            Console.WriteLine($"Completed!");
         }
 
         public static void InitializeLineup(List<string> lineup, FanastySeason season)

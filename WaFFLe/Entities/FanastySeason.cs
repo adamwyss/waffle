@@ -143,14 +143,14 @@ namespace WaFFL.Evaluation
                     this.nameIndex.Add(cleanName, player);
                 }
 
-                if (player.Position == FanastyPosition.K)
+                if (player.GameLog.Any(g => g.Kicking != null))
                 {
                     // when parsing play by play data, it is tracked as "Rob Smith" is recorded as "R.Smith"
                     // we need to load kickers for processing missed field goals.
                     var name = FormatPlayerNameWithFirstInitial(player.Name);
                     if (this.nameIndex.ContainsKey(name))
                     {
-                        Console.WriteLine("ERROR: Unable to index");
+                        Console.WriteLine("ERROR: Unable to index {0}", name);
                     }
                     else
                     {

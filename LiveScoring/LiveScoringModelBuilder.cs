@@ -112,6 +112,7 @@ namespace WaFFL
             var backups = this.season.GetAllPlayers()
                 .Where(p => p.Position == position)
                 .Where(p => p.Team.TeamCode == teamCode)
+                .Where(p => p.Identifier != player.Identifier)
                 .Where(p => p.GameLog.Any(g => g.Week == this.week));
 
             return backups.ToList();

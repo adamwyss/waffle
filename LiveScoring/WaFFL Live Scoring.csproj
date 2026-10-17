@@ -81,10 +81,6 @@
       <Project>{68be342d-9c4d-4919-8807-c60edd8782f4}</Project>
       <Name>WaFFL Library</Name>
     </ProjectReference>
-    <ProjectReference Include="..\WaFFLe\WaFFL Analysis Tool.csproj">
-      <Project>{fc0f41a6-96bc-4405-bdf8-f44913e00f81}</Project>
-      <Name>WaFFL Analysis Tool</Name>
-    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.8">

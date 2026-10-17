@@ -11,7 +11,7 @@ namespace WaFFL.Evaluation
     {
         public static bool IsRelevant(this NFLPlayer player)
         {
-            if (Global.ACTIVE_TEAM_SET && WaFFLTeam.IsRosteredOn(player) == Global.ACTIVE_TEAM)
+            if (Global.ACTIVE_TEAM_SET && WaFFLTeam.IsRosteredOn(player, Global.YEAR) == Global.ACTIVE_TEAM)
             {
                 return true;
             }

@@ -101,22 +101,25 @@ namespace WaFFL.Evaluation
 
         private IHttpClient httpClient;
 
-        private static string GetWaFFLRosterUri()
+        private int year;
+
+        private string GetWaFFLRosterUri()
         {
-            return string.Format("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{0}/segments/0/leagues/69765935?view=mRoster&view=mTeam&view=mMatchup&view=modular&view=mNav", Global.YEAR);
+            return string.Format("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{0}/segments/0/leagues/69765935?view=mRoster&view=mTeam&view=mMatchup&view=modular&view=mNav", year);
         }
 
         /// <summary />
-        public ESPNFanastyParser()
-            : this(new HttpCache(new HttpClient(), TimeSpan.FromHours(1)))
+        public ESPNFanastyParser(int year)
+            : this(year, new HttpCache(new HttpClient(), TimeSpan.FromHours(1)))
         {
         }
 
-        public ESPNFanastyParser(IHttpClient httpClient)
+        public ESPNFanastyParser(int year, IHttpClient httpClient)
         {
             this.playerLookup = new Dictionary<string, FanastyTeam>();
             this.teamLookup = new Dictionary<string, FanastyTeam>();
             this.httpClient = httpClient;
+            this.year = year;
 
             this.matchups = new List<FanastyMatchup>();
 
@@ -146,29 +149,42 @@ namespace WaFFL.Evaluation
 
             foreach (var game in doc["schedule"])
             {
-                // lineups do not exist for matchups that have winner
-                // not all undecided matchups have a line up - the current one appears to.
-                var winner = game["winner"].ToString();
-                if (winner == "UNDECIDED")
+                try
                 {
-                    var awayNode = game["away"];
-                    var awayTeamId = awayNode["teamId"].ToString();
-                    var homeNode = game["home"];
-                    var homeTeamId = homeNode["teamId"].ToString();
 
-                    var matchup = new FanastyMatchup()
+                    // lineups do not exist for matchups that have winner
+                    // not all undecided matchups have a line up - the current one appears too.
+                    var winner = game["winner"].ToString();
+                    if (winner == "UNDECIDED")
                     {
-                        Home = this.teamLookup[homeTeamId],
-                        Away = this.teamLookup[awayTeamId],
-                        Week = game["matchupPeriodId"].ToString()
-                    };
+                        var awayNode = game["away"];
+                        var awayTeamId = awayNode["teamId"].ToString();
+                        var homeNode = game["home"];
+                        var homeTeamId = homeNode["teamId"].ToString();
 
-                    ParseLineup(awayNode, matchup.AwayLineup);
-                    ParseLineup(homeNode, matchup.HomeLineup);
+                        var matchup = new FanastyMatchup()
+                        {
+                            Home = this.teamLookup[homeTeamId],
+                            Away = this.teamLookup[awayTeamId],
+                            Week = game["matchupPeriodId"].ToString()
+                        };
 
-                    if (matchup.AwayLineup.Count > 0 || matchup.HomeLineup.Count > 0)
+                        ParseLineup(awayNode, matchup.AwayLineup);
+                        ParseLineup(homeNode, matchup.HomeLineup);
+
+                        if (matchup.AwayLineup.Count > 0 || matchup.HomeLineup.Count > 0)
+                        {
+                            this.matchups.Add(matchup);
+                        }
+                    }
+
+                }
+                catch(Exception ex)
+                {
+                    Console.WriteLine("Error when parsing fanasty matchups: ", ex.Message, game.ToString());
+                    if (System.Diagnostics.Debugger.IsAttached)
                     {
-                        this.matchups.Add(matchup);
+                        System.Diagnostics.Debugger.Break();
                     }
                 }
             }

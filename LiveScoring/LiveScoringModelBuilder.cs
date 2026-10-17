@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Numerics;
-using System.Threading;
 using WaFFL.Evaluation;
-using WaFFL.Evaluation.Parsers;
 
 namespace WaFFL
 {
@@ -30,9 +27,8 @@ namespace WaFFL
             this.scheduledGames = scheduled;
         }
 
-        public object BuildModel()
+        public object BuildModel(ESPNFanastyParser fanasty)
         {
-            var fanasty = new ESPNFanastyParser();
             var matches = new List<object>();
 
             this.season.CreateIndex();

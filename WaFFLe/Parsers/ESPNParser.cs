@@ -27,7 +27,7 @@ namespace WaFFL.Evaluation.Parsers
         private bool completedGamesOnly;
 
         public ESPNParser(FanastySeason season, bool completedOnly, Action<string> callback)
-            : this(season, completedOnly, callback, new HttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromHours(2)))
+            : this(season, completedOnly, callback, new HttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromDays(100)))
         {
         }
 
@@ -46,7 +46,7 @@ namespace WaFFL.Evaluation.Parsers
         /// <summary />
         public void ParseWeek(int week)
         {
-            bool validWeek = week > 0 && week <= 17;
+            bool validWeek = week > 0 && week <= 18;
             if (validWeek)
             {
                 if (this.callback != null)

@@ -80,7 +80,7 @@ namespace WaFFL.Evaluation
             this.model = dst;
             this.displayName = TeamConverter.ConvertToCode(this.model.TeamCode);
 
-            this.rosteredTeamCode = WaFFLTeam.IsRosteredOn(this.displayName);
+            this.rosteredTeamCode = WaFFLTeam.IsRosteredOn(this.displayName, Global.YEAR);
 
             Messenger.Default.Register<MarkedPlayerChanged>(this,
                 (m) =>

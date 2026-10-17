@@ -56,7 +56,7 @@ namespace WaFFL
             var schedule = new WaFFL.Evaluation.Parsers.NflSchedule();
             var week = schedule.GetCurrentNflWeek();
 
-            FanastySeason season = new FanastySeason() { Year = Global.YEAR };
+            FanastySeason season = new FanastySeason() { Year = schedule.GetCurrentNFLSeason() };
 
             var overrides = new List<Override>
             {
@@ -73,7 +73,7 @@ namespace WaFFL
             // players in the line up who have not played or who are on a bye
             // will not be in the season.  We will force all players in a lineup
             // now if they are not already entered.
-            var fanasty = new ESPNFanastyParser();
+            var fanasty = new ESPNFanastyParser(season.Year);
             foreach (var matchup in fanasty.GameForWeek(week))
             {
                 InitializeLineup(matchup.AwayLineup, season);
@@ -96,7 +96,7 @@ namespace WaFFL
 
             var builder = new LiveScoringModelBuilder(season, week);
             builder.AddGameSchedule(active, completed, scheduled);
-            var model = builder.BuildModel();
+            var model = builder.BuildModel(fanasty);
 
 
             for (int i = 0, j = 0; i < filePaths.Count; i++)

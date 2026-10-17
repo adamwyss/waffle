@@ -155,9 +155,11 @@
     <Compile Include="Parsers\ESPNParser.cs" />
     <Compile Include="Parsers\ESPNPlayByPlayParser.cs" />
     <Compile Include="Parsers\ESPNScoringPlayParser.cs" />
+    <Compile Include="Parsers\ForPlayer.cs" />
     <Compile Include="Parsers\HttpClient.cs" />
     <Compile Include="Parsers\NFLPlayerInfo.cs" />
     <Compile Include="Parsers\NFLSchedule.cs" />
+    <Compile Include="Parsers\TeamsInGame.cs" />
     <Compile Include="Parsers\WebViewHttpClient.cs" />
     <Compile Include="Parsers\TeamConverter.cs" />
     <Compile Include="Parsers\MarkedPlayers.cs" />

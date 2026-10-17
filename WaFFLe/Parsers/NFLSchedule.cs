@@ -7,6 +7,18 @@ namespace WaFFL.Evaluation.Parsers
         private static readonly DateTime SeasonStartBaseline = new DateTime(2026, 9, 8);
         private const int TotalRegularSeasonWeeks = 18;
 
+        public int GetCurrentNFLSeason()
+        {
+            DateTime today = DateTime.Today;
+            if (today.Month == 1 || today.Month == 2)
+            {
+                // superbowl and playoffs happen in Jan/Feb
+                return today.Year - 1;
+            }
+
+            return today.Year;
+        }
+
         public int GetCurrentNflWeek()
         {
             return GetNflWeekForDate(DateTime.Now);

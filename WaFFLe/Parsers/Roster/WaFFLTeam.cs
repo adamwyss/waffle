@@ -12,7 +12,7 @@ namespace WaFFL.Evaluation
         /// <summary />
         private static IWaFFLRoster provider;
 
-        public static string IsRosteredOn(NFLPlayer player)
+        public static string IsRosteredOn(NFLPlayer player, int year)
         {
             string search = player.ESPNIdentifier;
             if (search == null)
@@ -20,15 +20,15 @@ namespace WaFFL.Evaluation
                 search = player.Name;
             }
 
-            return IsRosteredOn(search);
+            return IsRosteredOn(search, year);
         }
 
         /// <summary />
-        public static string IsRosteredOn(string search)
+        public static string IsRosteredOn(string search, int year)
         {
             if (provider == null)
             {
-                provider = new ESPNFanastyParser();
+                provider = new ESPNFanastyParser(year);
             }
 
             return provider.CheckRosterStatus(search);

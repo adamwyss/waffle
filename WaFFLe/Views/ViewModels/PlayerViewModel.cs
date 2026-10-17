@@ -19,7 +19,7 @@ namespace WaFFL.Evaluation
             // cache the name+injury status here.
             this.Name = this.PlayerData.Name + GetInjuryStatus();
 
-            this.rosteredTeamCode = WaFFLTeam.IsRosteredOn(this.PlayerData);
+            this.rosteredTeamCode = WaFFLTeam.IsRosteredOn(this.PlayerData, Global.YEAR);
 
             Messenger.Default.Register<MarkedPlayerChanged>(this,
                 (m) =>

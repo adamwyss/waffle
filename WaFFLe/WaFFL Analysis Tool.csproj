@@ -149,14 +149,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
-    <Compile Include="Entities\GameLog.cs" />
-    <Compile Include="Entities\FanastySeason.cs" />
-    <Compile Include="Entities\NFLPlayer.cs" />
-    <Compile Include="Entities\FanastyPosition.cs" />
-    <Compile Include="Entities\NFLTeam.cs" />
-    <Compile Include="Entities\PositionBaseline.cs" />
-    <Compile Include="Entities\SeasonValidator.cs" />
-    <Compile Include="Formulas\MathExtensions.cs" />
+    <Compile Include="Formulas\PlayerExtensions.cs" />
     <Compile Include="Global.cs" />
     <Compile Include="Parsers\ByeWeeks.cs" />
     <Compile Include="Parsers\ESPNParser.cs" />
@@ -205,7 +198,6 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Compile Include="Formulas\PlayerExtensions.cs" />
     <Compile Include="WaFFLApplication.xaml.cs">
       <DependentUpon>WaFFLApplication.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -331,6 +323,15 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Views\Assets\quit-16.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <WCFMetadata Include="Connected Services\" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WaFFL Library\WaFFL Library.csproj">
+      <Project>{68be342d-9c4d-4919-8807-c60edd8782f4}</Project>
+      <Name>WaFFL Library</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">

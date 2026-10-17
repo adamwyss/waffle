@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WaFFL Analysis Tool", "WaFF
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WaFFL Live Scoring", "LiveScoring\WaFFL Live Scoring.csproj", "{8E7A4DA4-0351-46D7-8D5A-8CDC2FCADCF5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WaFFL Library", "WaFFL Library\WaFFL Library.csproj", "{68BE342D-9C4D-4919-8807-C60EDD8782F4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +43,18 @@ Global
 		{8E7A4DA4-0351-46D7-8D5A-8CDC2FCADCF5}.Release|x64.Build.0 = Release|Any CPU
 		{8E7A4DA4-0351-46D7-8D5A-8CDC2FCADCF5}.Release|x86.ActiveCfg = Release|Any CPU
 		{8E7A4DA4-0351-46D7-8D5A-8CDC2FCADCF5}.Release|x86.Build.0 = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|x64.Build.0 = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Debug|x86.Build.0 = Debug|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|x64.ActiveCfg = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|x64.Build.0 = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|x86.ActiveCfg = Release|Any CPU
+		{68BE342D-9C4D-4919-8807-C60EDD8782F4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

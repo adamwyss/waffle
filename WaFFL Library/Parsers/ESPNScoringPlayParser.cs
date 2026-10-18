@@ -16,20 +16,28 @@ namespace WaFFL.Evaluation.Parsers
         private static readonly Dictionary<Regex, ParseHandler> tdscores = new Dictionary<Regex, ParseHandler>()
         {
             // td passes
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd pass from (" + NamePattern + @")", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownPass },
-            { new Regex(@"^(" + NamePattern + @") complete pass to (" + NamePattern + @") for (\d+) yards, lateral to (" + NamePattern + @") for (\d+) yards", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownPassLateral },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd pass from (" + NamePattern + @")", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownPass },
+            { new Regex(@"(" + NamePattern + @") complete pass to (" + NamePattern + @") for (\d+) yards, lateral to (" + NamePattern + @") for (\d+) yards", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownPassLateral },
 
             // td rushes
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Rush", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Run", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Rush", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Run", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownRun },
 
             // td defense
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Fumble Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Interception Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Punt Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd blocked punt return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd blocked field goal return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
-            { new Regex(@"^(" + NamePattern + @") Fumble Recovery in End Zone", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefenseEndzoneRecovery },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Fumble Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Fumble Recovery", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Interception Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefense },
+            { new Regex(@"(" + NamePattern + @") Fumble Recovery in End Zone", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefenseEndzoneRecovery },
+            { new Regex(@"(" + NamePattern + @") Fumble Recovery in the endzone", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownDefenseEndzoneRecovery },
+
+            // td special teams
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Punt Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Kickoff Return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd blocked punt return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd blocked field goal return", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Return of Blocked Punt", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Return of Blocked Field Goal", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
+            { new Regex(@"(" + NamePattern + @") (\d+) Blocked Punt Recovery in End Zone", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.TouchdownSpecialTeams },
         };
 
         private static readonly Dictionary<Regex, ParseHandler> xp = new Dictionary<Regex, ParseHandler>()
@@ -46,13 +54,19 @@ namespace WaFFL.Evaluation.Parsers
 
         private static readonly Dictionary<Regex, ParseHandler> otherscores = new Dictionary<Regex, ParseHandler>()
         {
-            { new Regex(@"^(" + NamePattern + @") (\d+) Yd Field Goal", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.FieldGoal },
-            { new Regex(@"^(" + NamePattern + @") Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            // field goal
+            { new Regex(@"(" + NamePattern + @") (\d+) Yd Field Goal", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.FieldGoal },
+
+            // safety
+            { new Regex(@"(" + NamePattern + @") Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
             { new Regex(@"^Team Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
-            { new Regex(@"^Offensive Holding enforced in end zone for a Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
-            { new Regex(@"^Defensive Holding in Endzone for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
-            { new Regex(@"^Penalty (" + NamePattern + @") Intentional Grounding for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
-            { new Regex(@"^(" + NamePattern + @") Sacked by (" + NamePattern + @") For (\d+) Yd Loss for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"Offensive Holding enforced in end zone for a Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"Defensive Holding in Endzone for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"Penalty (" + NamePattern + @") Intentional Grounding for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+            { new Regex(@"(" + NamePattern + @") Sacked by (" + NamePattern + @") For (\d+) Yd Loss for Safety", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.Safety },
+
+            // defensive XP
+            { new Regex(@"(" + NamePattern + @") Defensive PAT Conversion", RegexOptions.Compiled | RegexOptions.IgnoreCase), ESPNScoringPlayHandler.DefenseExtraPoint },
         };
 
         private readonly FanastySeason season;
@@ -160,6 +174,8 @@ namespace WaFFL.Evaluation.Parsers
         public static ESPNScoringPlayParser.ParseHandler TouchdownSpecialTeams = new ESPNScoringPlayParser.ParseHandler(HandleTouchdownSpecialTeams);
         public static ESPNScoringPlayParser.ParseHandler Safety = new ESPNScoringPlayParser.ParseHandler(HandleSafety);
         public static ESPNScoringPlayParser.ParseHandler TouchdownDefenseEndzoneRecovery = new ESPNScoringPlayParser.ParseHandler(HandleTouchdownDefenseEndzoneRecovery);
+        public static ESPNScoringPlayParser.ParseHandler DefenseExtraPoint = new ESPNScoringPlayParser.ParseHandler(HandleDefenseExtraPoint);
+        
 
         private static void HandleTouchdownPass(FanastySeason season, int week, TeamsInGame teamsInGame, NFLTeam scoringTeam, string[] values)
         {
@@ -295,6 +311,16 @@ namespace WaFFL.Evaluation.Parsers
 
             // fumbles in endzone and recovered in endzone by defense get 1 yard
             AddTouchdownYards(d, 1);
+        }
+
+        private static void HandleDefenseExtraPoint(FanastySeason season, int week, TeamsInGame teamsInGame, NFLTeam scoringTeam, string[] values)
+        {
+            var opponent = teamsInGame.GetOther(scoringTeam);
+
+            var dst = season.GetPlayerByIndex(TeamConverter.ConvertToName(scoringTeam.TeamCode));
+            var d = GetOrCreateGameDefense(dst, week, opponent);
+
+            d.XP++;
         }
 
         private static NFLPlayer FindPlayerByName(FanastySeason season, string name)

@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using WaFFL.Evaluation.Parsers;
 using System.Linq;
 using WaFFL.Evaluation.Entities;
+using WaFFL.Insights;
 
 namespace WaFFL.Evaluation
 {
@@ -197,6 +198,9 @@ namespace WaFFL.Evaluation
                         }
                     }
                 }
+
+                var injuries = new ESPNInjuryParser(season);
+                injuries.Parse();
 
                 ReplacementValueCalculator replacement = new ReplacementValueCalculator();
                 replacement.Calculate(this.season);

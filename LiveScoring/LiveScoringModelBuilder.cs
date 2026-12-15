@@ -149,7 +149,7 @@ namespace WaFFL
                 {
                     var backupGame = backup.GameLog.Single(g => g.Week == this.week);
                     var backupPoints = backupGame.GetFanastyPoints();
-                    if (backupPoints > 0)
+                    if (backupPoints != 0)
                     {
                         var attrib = string.Format(" +{0}({1})", GenerateShortenName(backup), backupGame.GetFanastyPointsDetails());
                         details = details + attrib;
@@ -209,10 +209,26 @@ namespace WaFFL
                 return new List<NFLPlayer>();
             }
 
-            return playerIds
+            if (playerIds.Count != 7)
+            {
+                System.Diagnostics.Debugger.Break();
+            }
+
+            var lineup = playerIds
                 .Select(id => this.season.GetPlayerByIndex(id))
                 .OrderBy(p => GetPositionOrder(p))
                 .ToList();
+
+            while (lineup.Count < 7)
+            {
+                var p = new NFLPlayer("fake");
+                p.Name = "Foo Foo";
+                p.Team = this.season.GetTeam("NYJ");
+                p.Position = FanastyPosition.DST;
+                lineup.Add(p);
+            }
+
+            return lineup;
         }
 
         private static int GetPositionOrder(NFLPlayer player)

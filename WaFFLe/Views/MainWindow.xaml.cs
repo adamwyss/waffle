@@ -155,47 +155,21 @@ namespace WaFFL.Evaluation
                             }), value);
                     });
 
-                bool useESPN = true;
+                var cache = new ExpirableHttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromDays(100));
+                ESPNParser parser = new ESPNParser(this.season, true, updateStatus, cache);
+                parser.ParseWeek(GetTargetWeekFromUI());
 
-                if (useESPN)
-                {
-                    ESPNParser parser = new ESPNParser(this.season, true, updateStatus);
-                    parser.ParseWeek(GetTargetWeekFromUI());
-                }
-                else
-                {
-                    ProFootballReferenceParser parser = new ProFootballReferenceParser(this.season, updateStatus);
-                    parser.ParseWeek(GetTargetWeekFromUI());
-                }
-                
                 foreach (var player in this.season.GetAllPlayers())
                 {
-                    if (useESPN)
+                    if (player.Position == FanastyPosition.UNKNOWN)
                     {
-                        if (player.Position == FanastyPosition.UNKNOWN)
-                        {
-                            var pos = NFLPlayerInfoLoader.Instance.GetPositionESPN(player.Identifier);
-                            player.Position = pos;
-                        }
-                        else if (player.Position == FanastyPosition.DST)
-                        {
-                            var code = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
-                            player.ESPNIdentifier = code;
-                        }
+                        var pos = NFLPlayerInfoLoader.Instance.GetPositionESPN(player.Identifier);
+                        player.Position = pos;
                     }
-                    else
+                    else if (player.Position == FanastyPosition.DST)
                     {
-                        if (player.Position == FanastyPosition.UNKNOWN)
-                        {
-                            var pos = NFLPlayerInfoLoader.Instance.GetPosition(player.Identifier);
-                            player.Position = pos;
-                        }
-
-                        var id = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
-                        if (player.ESPNIdentifier != id)
-                        {
-                            player.ESPNIdentifier = id;
-                        }
+                        var code = NFLPlayerInfoLoader.Instance.GetEspnId(player.Identifier);
+                        player.ESPNIdentifier = code;
                     }
                 }
 

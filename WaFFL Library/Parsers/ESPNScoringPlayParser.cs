@@ -295,9 +295,7 @@ namespace WaFFL.Evaluation.Parsers
 
         private static void HandleSafety(FanastySeason season, int week, TeamsInGame teamsInGame, NFLTeam scoringTeam, string[] values)
         {
-            var opponent = teamsInGame.GetOther(scoringTeam);
-
-            var dst = season.GetPlayerByIndex(TeamConverter.ConvertToName(opponent.TeamCode));
+            var dst = season.GetPlayerByIndex(TeamConverter.ConvertToName(scoringTeam.TeamCode));
             var d = GetOrCreateGameDefense(dst, week, scoringTeam);
             d.SAFETY++;
         }

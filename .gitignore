@@ -6,3 +6,8 @@ obj
 Thumbs.db
 
 .vs/
+
+LiveScoring/index.html
+LiveScoring/mobile.html
+LiveScoring/sas_token.txt
+LiveScoring/cache/

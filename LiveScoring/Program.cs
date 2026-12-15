@@ -62,7 +62,7 @@ namespace WaFFL
             {
                 new Override("/events", TimeSpan.FromDays(1)),
             };
-            var client = new DynamicTTLHttpCache(new HttpDelay(new HttpClient(), 200, 400), TimeSpan.FromMinutes(25), overrides);
+            var client = new DynamicTTLHttpCache(new HttpDelay(new HttpClient(), 200, 400), TimeSpan.FromMinutes(10), overrides);
             var parser = new WaFFL.Evaluation.Parsers.ESPNParser(season, false, null, client);
             parser.ParseWeek(week);
 

@@ -150,7 +150,6 @@
     <Compile Include="Global.cs" />
     <Compile Include="Parsers\WebViewHttpClient.cs" />
     <Compile Include="Parsers\MarkedPlayers.cs" />
-    <Compile Include="Parsers\ProFootballReferenceParser.cs" />
     <Compile Include="Formulas\ReplacementValueCalculator.cs" />
     <Compile Include="Views\Components\ApplicationCommands.cs" />
     <Compile Include="Views\Components\ActiveDocumentManager.cs" />

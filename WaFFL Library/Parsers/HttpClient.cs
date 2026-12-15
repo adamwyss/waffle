@@ -23,6 +23,10 @@ namespace WaFFL.Evaluation
         void PinLastRequestUntil(DateTimeOffset date);
     }
 
+    public interface IExpirableCache
+    {
+        void ExpireLastRequest();
+    }
 
     public class HttpClient : IHttpClient
     {
@@ -191,6 +195,41 @@ namespace WaFFL.Evaluation
                     builder.Append(b.ToString("x2"));
 
                 return builder.ToString();
+            }
+        }
+    }
+
+    public class ExpirableHttpCache : HttpCache, IExpirableCache
+    {
+        private string lastRequestFile;
+
+        public ExpirableHttpCache(IHttpClient httpClient, TimeSpan defaultDuration)
+            : base(httpClient, defaultDuration)
+        {
+        }
+
+        public override T GetService<T>()
+        {
+            if (typeof(T) == typeof(IExpirableCache))
+            {
+                return this as T;
+            }
+
+            return base.GetService<T>();
+        }
+
+        protected override string GetCacheFileLocation(string uri)
+        {
+            this.lastRequestFile = base.GetCacheFileLocation(uri);
+            return this.lastRequestFile;
+        }
+
+        public void ExpireLastRequest()
+        {
+            if (this.lastRequestFile != null)
+            {
+                File.Delete(this.lastRequestFile);
+                File.Delete(this.lastRequestFile + ".pinned");
             }
         }
     }

@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json.Linq;
+﻿using Microsoft.SqlServer.Server;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,11 +26,6 @@ namespace WaFFL.Evaluation.Parsers
         private Action<string> callback;
 
         private bool completedGamesOnly;
-
-        public ESPNParser(FanastySeason season, bool completedOnly, Action<string> callback)
-            : this(season, completedOnly, callback, new HttpCache(new HttpDelay(new HttpClient(), 1000, 2000), TimeSpan.FromDays(100)))
-        {
-        }
 
         public ESPNParser(FanastySeason season, bool completedOnly, Action<string> callback, IHttpClient httpClient)
         {
@@ -95,12 +91,26 @@ namespace WaFFL.Evaluation.Parsers
         {
             var gameTime = summary["header"]["competitions"][0]["status"]["type"]["detail"].ToString();
             string cleaned = Regex.Replace(gameTime, @"(\d+)(st|nd|rd|th)", "$1");
-            string format = "ddd, MMMM d 'at' h:mm tt 'EDT'";
-            DateTime parsedDate = DateTime.ParseExact(cleaned, format, CultureInfo.InvariantCulture);
-            TimeSpan edtOffset = TimeSpan.FromHours(-4);
-            DateTimeOffset finalResult = new DateTimeOffset(parsedDate, edtOffset);
 
-            return finalResult;
+            if (cleaned.EndsWith("EDT"))
+            {
+                string format = "ddd, MMMM d 'at' h:mm tt 'EDT'";
+                DateTime parsedDate = DateTime.ParseExact(cleaned, format, CultureInfo.InvariantCulture);
+                TimeSpan edtOffset = TimeSpan.FromHours(-4);
+                DateTimeOffset finalResult = new DateTimeOffset(parsedDate, edtOffset);
+                return finalResult;
+
+            }
+            else if (cleaned.EndsWith("EST"))
+            {
+                string format = "ddd, MMMM d 'at' h:mm tt 'EST'";
+                DateTime parsedDate = DateTime.ParseExact(cleaned, format, CultureInfo.InvariantCulture);
+                TimeSpan edtOffset = TimeSpan.FromHours(-5);
+                DateTimeOffset finalResult = new DateTimeOffset(parsedDate, edtOffset);
+                return finalResult;
+            }
+
+            throw new InvalidOperationException("unknown date time format");
         }
 
         private void ParseGameEvent(string eventId, int week)
@@ -126,15 +136,16 @@ namespace WaFFL.Evaluation.Parsers
             {
                 var gameStart = GetGameStartTime(summary);
 
-                // check to see if game is starting in next 30 minutes,
-                // if so, don't adjust our cache
                 if (gameStart - DateTime.UtcNow > TimeSpan.FromMinutes(30))
                 {
-                    var cc = this.httpClient.GetService<ICacheTTL>();
-                    if (cc != null)
-                    {
-                        cc.PinLastRequestUntil(gameStart);
-                    }
+                    var dynamicCache = this.httpClient.GetService<ICacheTTL>();
+                    dynamicCache?.PinLastRequestUntil(gameStart);
+                }
+
+                if (this.completedGamesOnly)
+                {
+                    var expirableCache = this.httpClient.GetService<IExpirableCache>();
+                    expirableCache?.ExpireLastRequest();
                 }
 
                 this.ScheduledGames.Add(team1Code, gameStart);
@@ -146,13 +157,10 @@ namespace WaFFL.Evaluation.Parsers
             }
             else if (gameState == "post")
             {
-                var cc = this.httpClient.GetService<ICacheTTL>();
-                if (cc != null)
-                {
-                    // the game is over, we no longer need to keep caching,
-                    // lets freeze the cache until the end of the weekend.
-                    cc.PinLastRequestUntil(DateTime.UtcNow.AddDays(7));
-                }
+                var dynamicCache = this.httpClient.GetService<ICacheTTL>();
+                // the game is over, we no longer need to keep caching,
+                // lets freeze the cache until the end of the weekend.
+                dynamicCache?.PinLastRequestUntil(DateTime.UtcNow.AddDays(7));
 
                 this.CompletedGames.Add(team1Code);
                 this.CompletedGames.Add(team2Code);
@@ -164,6 +172,9 @@ namespace WaFFL.Evaluation.Parsers
 
                 if (this.completedGamesOnly)
                 {
+                    var expirableCache = this.httpClient.GetService<IExpirableCache>();
+                    expirableCache?.ExpireLastRequest();
+
                     // if game is in progress, we won't process since 
                     // setting says completed games only.
                     return;
